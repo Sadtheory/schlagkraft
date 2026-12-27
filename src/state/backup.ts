@@ -1,7 +1,7 @@
 // A file with everything the user cannot simply load again: games with their analysis, training progress and settings.
 
 import { Chess } from '../analysis/chess'
-import type { Eval, Game } from '../model/game'
+import { isGameLink, type Eval, type Game } from '../model/game'
 import { INTERVALS, type Progress } from '../training/puzzles'
 
 const APP = 'schlagkraft'
@@ -47,7 +47,6 @@ function isGame(g: unknown): g is Game {
     [0, 0.5, 1].includes(g.score as number) &&
     (g.playedAt === null || isNumber(g.playedAt)) &&
     optional(g.myRating, isNumber) && optional(g.opponentRating, isNumber) && optional(g.opening, isText) &&
-    optional(g.url, (v) => isText(v) && /^https:\/\/(lichess\.org|(www\.)?chess\.com)\//.test(v)) &&
     optional(g.control, (v) => isObject(v) && isNumber(v.base) && isNumber(v.increment)) &&
     optional(g.clocks, (v) => Array.isArray(v) && v.every((c) => c === null || isNumber(c))) &&
     optional(g.evals, (v) => Array.isArray(v) && v.every(isEval)) &&
@@ -81,7 +80,8 @@ export function readBackup(text: string): Backup | null {
   if (!isObject(file) || file.app !== APP || file.version !== VERSION || !Array.isArray(file.games) || !Array.isArray(file.progress)) return null
   const settings = isObject(file.settings) ? file.settings : {}
   return {
-    games: file.games.filter(isGame),
+    // A link to another site is not worth losing the game
+    games: file.games.filter(isGame).map((g) => (g.url === undefined || isGameLink(g.url) ? g : { ...g, url: undefined })),
     progress: file.progress.filter(isProgress),
     settings: Object.fromEntries(SETTINGS.filter((k) => settings[k] !== undefined && VALID[k](settings[k])).map((k) => [k, settings[k]])),
   }

@@ -20,14 +20,18 @@ describe('backup', () => {
   })
 
   it.each([
-    ['a dangerous link', { url: 'javascript:alert(1)' }],
-    ['a link to another site', { url: 'https://lichess.org.example.com/a' }],
     ['illegal moves', { moves: ['e4', 'e5', 'Ke3'] }],
     ['an unknown source', { source: 'other' }],
     ['a broken evaluation', { evals: [{ cp: 'x' }] }],
     ['a missing opponent', { opponent: undefined }],
   ])('leaves out a game with %s', (_, one) => {
     expect(readBackup(written({}, one))!.games).toEqual([])
+  })
+
+  it.each(['javascript:alert(1)', 'https://lichess.org.example.com/a', 5])('removes the link %s, but keeps the game', (url) => {
+    const [only] = readBackup(written({}, { url }))!.games
+    expect(only.moves).toEqual(game.moves)
+    expect(only.url).toBeUndefined()
   })
 
   it('leaves out settings and progress that make no sense', () => {

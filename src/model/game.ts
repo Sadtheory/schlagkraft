@@ -84,3 +84,8 @@ export function mergeGames(existing: Game[], incoming: Game[]): { games: Game[];
   const games = [...byId.values()].sort((a, b) => (b.playedAt ?? -Infinity) - (a.playedAt ?? -Infinity) || 0)
   return { games, added, duplicates }
 }
+
+/** Games come from files as well, so only links to the two sites are kept */
+export function isGameLink(url: unknown): url is string {
+  return typeof url === 'string' && /^https:\/\/(lichess\.org|(www\.)?chess\.com)\//.test(url)
+}

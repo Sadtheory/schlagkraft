@@ -2,7 +2,7 @@
 // Only the main line is kept. Comments, variations and NAGs are skipped, clock times are read.
 
 import { Chess } from 'chess.js'
-import { MIN_PLIES, type Color, type Game, type Source, type Speed, type TimeControl } from '../model/game'
+import { isGameLink, MIN_PLIES, type Color, type Game, type Source, type Speed, type TimeControl } from '../model/game'
 
 export interface RawGame {
   tags: Record<string, string>
@@ -236,7 +236,7 @@ export function gamesFromPgn(raw: RawGame[], names: ReadonlySet<string>): { game
     }
     const color: Color = isWhite ? 'white' : 'black'
     const source = sourceOf(tags)
-    const url = [tags.Link, tags.Site].find((v) => v?.startsWith('https://'))
+    const url = [tags.Link, tags.Site].find(isGameLink)
     const date = tags.UTCDate ?? tags.Date
     games.push({
       id: pgnId(source, url) ?? `pgn:${hash([tags.White, tags.Black, date, tags.Round, san.join(' ')].join('|'))}`,

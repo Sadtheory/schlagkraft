@@ -1,0 +1,11 @@
+# Suggests updates once a month as one pull request each. Security fixes come at once if they are switched on in the settings.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    groups: { all: { patterns: ['*'] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { all: { patterns: ['*'] } }
