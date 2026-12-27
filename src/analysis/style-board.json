@@ -1,0 +1,32 @@
+{
+ "advance": {
+  "base": 0.1464,
+  "slope": -0.0002,
+  "white": 0.023
+ },
+ "attack": {
+  "base": 0.0617,
+  "slope": 0.0006,
+  "white": 0.0205
+ },
+ "keep": {
+  "base": 9.4924,
+  "slope": 0.0618,
+  "white": 0.0021
+ },
+ "closed": {
+  "base": 2.5735,
+  "slope": 0.0035,
+  "white": -0.0199
+ },
+ "risk": {
+  "base": 0.0549,
+  "slope": 0.0028,
+  "white": 0.056
+ },
+ "imbalance": {
+  "base": 0.3158,
+  "slope": 0.002,
+  "white": -0.001
+ }
+}

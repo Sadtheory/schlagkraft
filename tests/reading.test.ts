@@ -8,7 +8,7 @@ import { mergeBooks, readingOf, type OwnBook } from '../src/plan/reading'
 const book = (title: string, topic: Topic, over: Partial<OwnBook> = {}): OwnBook => ({ title, topic, page: 0, pages: null, planned: true, ...over })
 const none = { ratio: null, error: Infinity }
 const weakness = (name: Skill): SkillResult => ({
-  rate: null, skill: name, area: areaOf(name), ratio: 2, likely: 2, error: 0.1, count: 5, chances: 50, verdict: 'weakness', missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
+  rate: null, skill: name, area: areaOf(name), ratio: 2, likely: 2, error: 0.1, count: 5, weighted: 5, usual: 5, chances: 50, verdict: 'weakness', missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
 })
 const profile = (...skills: Skill[]): Profile => ({ games: 50, unrated: 0, mistakes: 0, unnamed: 0, rating: 1500, board: null, skills: skills.map(weakness), openings: [] })
 const all = [book('T', 'tactics'), book('S', 'strategy'), book('E', 'endgame'), book('O', 'openings')]

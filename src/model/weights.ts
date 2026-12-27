@@ -32,7 +32,7 @@ export function gameWeight(game: Game, now: number): number {
 }
 
 /** Share of the result that enough recent over-the-board games get at least */
-export const OTB_MIN_SHARE = 0.4
+export const OTB_MIN_SHARE = 0.6
 /** Needed for the full minimum share: this many games ... */
 export const OTB_FULL_COUNT = 10
 /** ... whose age factors add up to this. Ten games spread over the last year just reach it. */

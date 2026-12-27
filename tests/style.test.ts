@@ -36,6 +36,12 @@ describe('traitsOf', () => {
 })
 
 describe('deviation', () => {
+  it('compares games over the board with their own kind', () => {
+    // As many pieces are more than usual online, but not there
+    expect(deviation('keep', 9.4, 1800, 'board', 'white')).toBeLessThan(deviation('keep', 9.4, 1800, 'classical', 'white') - 0.3)
+    expect(deviation('advance', 0.2, 1800, 'board', 'white')).toBeGreaterThan(deviation('advance', 0.2, 1800, 'classical', 'white') + 0.2)
+  })
+
   it('compares with rating, speed and colour', () => {
     const fit: TraitFit = { base: 1, slope: 0.1, classical: 0.5, blitz: 0, bullet: 0, white: 0.2, sd: 2, between: 0.2, gap: 0 }
     expect(deviation('keep', 1.2, 1500, 'rapid', 'white', fit)).toBeCloseTo(0)

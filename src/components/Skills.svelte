@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Example, SkillResult, Trend, Verdict } from '../analysis/profile'
-  import { CAPTURES, KINDS, MORE_IS_BETTER, OPENING_AREAS, parentOf, PLANS, SIDES, SITUATIONS, THEMES, type Skill } from '../analysis/skills'
+  import { CAPTURES, KINDS, OPENING_AREAS, parentOf, PLANS, SIDES, SITUATIONS, THEMES, type Skill } from '../analysis/skills'
   import { positionsOf } from '../analysis/positions'
   import { ENDGAMES, TRADES } from '../analysis/subareas'
   import { weighGames } from '../model/weights'
@@ -15,7 +15,7 @@
   import { linkTo, moveNumber, san } from './moves'
   import RatioChart from './RatioChart.svelte'
   import { compared, expected } from './rates'
-  import { highlightsOf, treeOf } from './highlights'
+  import { excessOf, highlightsOf, leanOf, treeOf } from './highlights'
 
   const RULES: Record<Skill, () => string> = {
     missedMate: () => t('Du hattest ein Matt in höchstens drei Zügen und hast es aus der Hand gegeben.', 'You had a mate in at most three moves and let it slip.'),
@@ -119,11 +119,20 @@
   /** The large areas, and everything that is proven on one of the two sides */
   const ALWAYS: Skill[] = ['tacticalMistake', 'opening', 'middlegame', 'endgame']
   const proven = (m: SkillResult) => m.verdict === 'weakness' || m.verdict === 'strength'
+  /** Not proven, but with at least this many standard errors rather no chance */
+  const LEANING = 1.5
+  /** Games over the board are few but matter most, so what stands out there is listed without being proven */
+  const striking = $derived(
+    (split?.board.skills ?? [])
+      .filter((m) => m.count >= 4 && leanOf(m, LEANING) === 'weakness')
+      .sort((a, b) => Math.abs(excessOf(b)) - Math.abs(excessOf(a)))
+      .slice(0, 4),
+  )
   const sides = $derived.by(() => {
     if (!split) return []
     return split.board.skills
       .map((board) => ({ skill: board.skill, board, online: split.online.skills.find((m) => m.skill === board.skill)! }))
-      .filter((s) => ALWAYS.includes(s.skill) || proven(s.board) || proven(s.online))
+      .filter((s) => ALWAYS.includes(s.skill) || striking.includes(s.board) || proven(s.board) || proven(s.online))
   })
   let order = $state<'verdict' | 'count'>('verdict')
   const inOrder = (skills: SkillResult[]) => [...skills].sort((a, b) => (order === 'count' ? b.count - a.count : ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict)))
@@ -157,19 +166,21 @@
   const partsOf = (skill: Skill) => (PARTS[skill] ?? []).map((p) => ({ title: p.title(), skills: inOrder((result?.skills ?? []).filter((m) => p.skills.includes(m.skill))) }))
 
   const named = (verdict: 'strength' | 'weakness') => [
-    ...(result?.skills ?? []).filter((m) => m.verdict === verdict).map((m) => nameAs(m.skill, verdict)),
+    ...(result?.skills ?? []).filter((m) => m.verdict === verdict)
+      .map((m) => nameAs(m.skill, verdict)),
     ...(result?.openings ?? []).filter((o) => o.verdict === verdict).map((o) => openingName(o)),
   ]
   const weak = $derived(named('weakness'))
   const strong = $derived(named('strength'))
-  /** Off by a lot in the wrong direction, but not proven. The largest first. */
-  const suspects = $derived(
+  /** What differs without being proven, the largest first */
+  const leaning = (verdict: 'strength' | 'weakness') =>
     (result?.skills ?? [])
-      .filter((m) => m.verdict === 'unclear' && m.ratio! > 1 !== MORE_IS_BETTER.has(m.skill))
+      .filter((m) => (m.verdict === 'unclear' || m.verdict === 'unknown') && leanOf(m, LEANING) === verdict)
       .sort((a, b) => Math.abs(Math.log(b.likely!)) - Math.abs(Math.log(a.likely!)))
       .slice(0, 3)
-      .map((m) => nameAs(m.skill, 'weakness')),
-  )
+      .map((m) => nameAs(m.skill, verdict))
+  const suspects = $derived(leaning('weakness'))
+  const hopes = $derived(leaning('strength'))
   /** Share of the weight that is not analysed yet. Games analysed on Lichess are often the good ones, so the rest can change a lot. */
   const open = $derived.by(() => {
     const games = library.games.filter((g) => !analysis.skipped.has(g.id) && (view === 'all' || !split || (g.source === 'otb') === (view === 'board')))
@@ -186,13 +197,26 @@
   /** Boards are only drawn for opened rows */
   let opened = $state<Partial<Record<Skill, boolean>>>({})
 
+  const number = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: n < 9.95 ? 1 : 0 })
+  const cases = (m: SkillResult) => t(`${plural(m.count, 'Fall', 'Fälle', '', '')}, üblich ${number(m.usual)}`, `${plural(m.count, '', '', 'case', 'cases')}, usual ${number(m.usual)}`)
+  /** Without a proof it still says where the result leans to */
+  function label(m: SkillResult): { icon: string; text: string } {
+    const { icon, text } = VERDICTS[m.verdict]
+    if (proven(m) || m.verdict === 'typical') return { icon, text: text() }
+    if (m.ratio === null || !m.usual) return { icon: '?', text: t('Keine Daten', 'No data') }
+    const lean = leanOf(m)
+    if (lean === 'weakness') return { icon: '▽', text: t('Eher Schwäche', 'Rather a weakness') }
+    if (lean === 'strength') return { icon: '△', text: t('Eher Stärke', 'Rather a strength') }
+    return { icon: '○', text: t('Kaum Unterschied', 'Hardly any difference') }
+  }
+
   function summary(m: SkillResult): string {
     if (m.verdict === 'unknown') {
-      if (m.missingGames) return t(`Es fehlen noch etwa ${plural(m.missingGames, 'analysierte Partie', 'analysierte Partien', '', '')}.`, `About ${plural(m.missingGames, '', '', 'more analysed game is', 'more analysed games are')} needed.`)
+      if (m.missingGames) return cases(m) + '. ' + t(`Für ein sicheres Urteil fehlen noch etwa ${plural(m.missingGames, 'analysierte Partie', 'analysierte Partien', '', '')}.`, `About ${plural(m.missingGames, '', '', 'more analysed game is', 'more analysed games are')} needed for a certain verdict.`)
       if (m.skill === 'timeTrouble' || m.skill === 'hasty') return t('Dafür fehlen Uhrzeiten. Lade ältere Online-Partien neu, dann kommen sie dazu.', 'The clock times are missing. Load older online games again to add them.')
       return t('Dazu gab es in deinen Partien noch keine Stellung.', 'Your games had no such position yet.')
     }
-    return `${expected(m)} · ${plural(m.count, 'Fall', 'Fälle', 'case', 'cases')}`
+    return m.verdict === 'unclear' ? cases(m) : `${expected(m)} · ${plural(m.count, 'Fall', 'Fälle', 'case', 'cases')}`
   }
 
   function happened(m: SkillResult): string {
@@ -211,7 +235,7 @@
 {#snippet row(m: SkillResult)}
     <details ontoggle={(e) => (opened[m.skill] = e.currentTarget.open)}>
       <summary>
-        <span class="verdict {m.verdict}"><span aria-hidden="true">{VERDICTS[m.verdict].icon}</span> {VERDICTS[m.verdict].text()}</span>
+        <span class="verdict {m.verdict}"><span aria-hidden="true">{label(m).icon}</span> {label(m).text}</span>
         <span class="text"><strong>{NAMES[m.skill]()}</strong> <span class="note">{summary(m)}</span> <span class="trend">{TRENDS[m.trend]()}</span></span>
         {#if m.rate && m.verdict !== 'unknown'}<Bars rate={m.rate} verdict={m.verdict} skill={m.skill} />{/if}
       </summary>
@@ -255,8 +279,8 @@
 
 {#snippet side(m: SkillResult)}
   <td class={m.verdict}>
-    <span aria-hidden="true">{VERDICTS[m.verdict].icon}</span> {VERDICTS[m.verdict].text()}
-    {#if m.verdict !== 'unknown'}<br /><span class="note">{expected(m)}</span>{/if}
+    <span aria-hidden="true">{label(m).icon}</span> {label(m).text}
+    {#if m.usual}<br /><span class="note">{proven(m) ? `${expected(m)}, ` : ''}{cases(m)}</span>{/if}
   </td>
 {/snippet}
 
@@ -284,7 +308,7 @@
           {#each sides as s (s.skill)}<tr><td>{NAMES[s.skill]()}</td>{@render side(s.board)}{@render side(s.online)}</tr>{/each}
         </tbody>
       </table>
-      <p class="note">{t('Verglichen wirst du jeweils mit Spielern deiner Stärke. Je weniger Partien, desto öfter bleibt ein Urteil unsicher. Das heißt dann nicht, dass alles gut ist.', 'Each side is compared with players of your strength. With fewer games a verdict stays uncertain more often. That does not mean that all is well.')}</p>
+      <p class="note">{t('Verglichen wirst du jeweils mit Spielern deiner Stärke. „Üblich“ ist, wie viele Fälle sie in denselben Partien hätten. „Eher“ heißt: Die Zahl weicht ab, es kann aber noch Zufall sein.', 'Each side is compared with players of your strength. “Usual” is how many cases they would have in the same games. “Rather” means that the number differs, but it may still be chance.')}</p>
       <div class="order" role="group" aria-label={t('Welche Partien', 'Which games')}>
         <button type="button" aria-pressed={view === 'all'} onclick={() => (view = 'all')}>{t('Alles zusammen', 'All together')}</button>
         <button type="button" aria-pressed={view === 'board'} onclick={() => (view = 'board')}>{t('Nur am Brett', 'Only over the board')}</button>
@@ -313,8 +337,23 @@
       <h3>{t('Was machst du anders als gleich starke Spieler?', 'What do you do differently from equally strong players?')}</h3>
       {#if weak.length}<p><strong class="weakness">{t('Schwächen', 'Weaknesses')}:</strong> {weak.join(', ')}</p>{/if}
       {#if strong.length}<p><strong class="strength">{t('Stärken', 'Strengths')}:</strong> {strong.join(', ')}</p>{/if}
-      {#if !weak.length && !strong.length}<p>{t('Bisher steht weder eine Stärke noch eine Schwäche sicher fest.', 'So far neither a strength nor a weakness is certain.')}</p>{/if}
-      {#if suspects.length}<p class="note">{t('Auffällig, aber noch nicht sicher', 'Striking, but not certain yet')}: {suspects.join(', ')}</p>{/if}
+      {#if view === 'all' && striking.length}<p><strong>{t('Am Brett fällt auf', 'Striking over the board')}:</strong> {striking.map((m) => `${nameAs(m.skill, 'weakness')} (${cases(m)})`).join(', ')}</p>{/if}
+      {#if !weak.length && !strong.length}
+        <p>
+          {t(
+            `Aus ${plural(result.games, 'Partie', 'Partien', '', '')} steht noch keine Stärke oder Schwäche sicher fest. Meist braucht es einige hundert.`,
+            `${plural(result.games, '', '', 'game is', 'games are')} not enough for a certain strength or weakness yet. Mostly it takes a few hundred.`,
+          )}
+        </p>
+      {/if}
+      {#if library.games.length < library.all.length}
+        <p class="note">
+          {t(`Wegen deines Startdatums zählen nur ${library.games.length} von ${library.all.length} Partien.`, `Because of your start date only ${library.games.length} of ${library.all.length} games count.`)}
+          <button type="button" class="link" onclick={() => library.setFrom({ ...library.from, on: false })}>{t('Alle Partien zählen', 'Count all games')}</button>
+        </p>
+      {/if}
+      {#if suspects.length}<p class="note">{t('Eher schwächer, aber noch nicht sicher', 'Rather weaker, but not certain yet')}: {suspects.join(', ')}</p>{/if}
+      {#if hopes.length}<p class="note">{t('Eher stärker, aber noch nicht sicher', 'Rather stronger, but not certain yet')}: {hopes.join(', ')}</p>{/if}
       <h3>{t('Das Wichtigste zu jedem Thema', 'The most important of each topic')}</h3>
       <p class="note">
         {t(

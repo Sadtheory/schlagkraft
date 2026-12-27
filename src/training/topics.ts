@@ -15,10 +15,10 @@ export function topicOf(skill: Skill): Skill {
 /** Every mistake of the middlegame is in at most one of these, so their numbers can be compared */
 const COMPARABLE: Skill[] = ['midAllowed', 'midMissed', 'positionalMistake', 'badPawnMove', 'badTrade']
 
-/** The most frequent kind of mistake, null without any */
+/** The most frequent kind of mistake by the weight of the games, null without any */
 export function mostFrequent(skills: SkillResult[]): Skill | null {
   const kinds = skills.filter((s) => COMPARABLE.includes(s.skill) && s.count > 0)
-  return kinds.length ? kinds.reduce((a, b) => (b.count > a.count ? b : a)).skill : null
+  return kinds.length ? kinds.reduce((a, b) => (b.weighted > a.weighted ? b : a)).skill : null
 }
 
 /** With `games` only from these */

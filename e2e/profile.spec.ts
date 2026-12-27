@@ -27,7 +27,7 @@ test('names a weakness, shows its trend and links to examples', async ({ page })
   await expect(row).toContainText('Schwäche')
   await expect(row).toContainText('Figur eingestellt')
   await expect(row).toContainText('wird besser')
-  await expect(tactics).toContainText('Zu wenig Daten')
+  await expect(tactics).toContainText('Keine Daten')
 
   await expect(tactics.getByRole('row', { name: /mit Weiß/ })).toContainText('160')
   await expect(tactics.getByRole('heading', { name: 'Zeit und Vorteil' })).toBeVisible()
@@ -233,8 +233,11 @@ test('leaves out games before a date', async ({ page }) => {
   await expect(skills).toContainText('aus 80 Partien')
   await page.reload()
   await expect(skills).toContainText('aus 80 Partien')
-  await analysis.getByLabel('Nur Partien ab einem Datum').uncheck()
+  // Fewer games may be too few for a verdict, so the section says why and offers all of them
+  await expect(skills).toContainText('zählen nur 80 von 160 Partien')
+  await skills.getByRole('button', { name: 'Alle Partien zählen' }).click()
   await expect(skills).toContainText('aus 160 Partien')
+  await expect(analysis.getByLabel('Nur Partien ab einem Datum')).not.toBeChecked()
 })
 
 test('gets new games by itself', async ({ page }) => {

@@ -4,6 +4,7 @@ import type { Color, Game } from '../model/game'
 import type { Setting } from './reference'
 import { DEVIATION, openingChances, openingOf, typicalChances, type OpeningBook } from './openings'
 import type { Skill, observe } from './skills'
+import board from './style-board.json'
 import values from './style-values.json'
 import { TRAITS, traitsOf, type Trait } from './traits'
 
@@ -21,6 +22,8 @@ export interface TraitFit {
   between: number
   /** by how much games above the typical value score better than those below, for anyone */
   gap: number
+  /** a typical game over the board, computed by scripts/board.mjs */
+  board?: { base: number; slope: number; white: number }
 }
 
 interface OpeningStyle {
@@ -29,14 +32,16 @@ interface OpeningStyle {
   traits: Record<Trait, number>
 }
 
-const FITS = values.traits as Record<Trait, TraitFit>
+const FITS = Object.fromEntries(TRAITS.map((trait) => [trait, { ...(values.traits as Record<Trait, TraitFit>)[trait], board: (board as Record<Trait, TraitFit['board']>)[trait] }])) as Record<Trait, TraitFit>
+/** Ratings on the scale of Lichess that the models were made for */
+const within = (rating: number, low: number, high: number) => (Math.max(low, Math.min(high, rating)) - 1500) / 100
 const OPENINGS = values.openings as Record<Color, Record<string, OpeningStyle>>
 
 /** Difference of one game to a typical one, in units of the scatter between games */
 export function deviation(trait: Trait, value: number, rating: number, speed: Setting, color: Color, fit: TraitFit = FITS[trait]): number {
+  if (speed === 'board' && fit.board) return (value - fit.board.base - fit.board.slope * within(rating, 1300, 2600) - (color === 'white' ? fit.board.white : 0)) / fit.sd
   const offset = speed === 'board' || speed === 'classical' || speed === 'correspondence' ? fit.classical : speed === 'blitz' ? fit.blitz : speed === 'bullet' ? fit.bullet : 0
-  const r = Math.max(800, Math.min(2200, rating))
-  return (value - fit.base - (fit.slope * (r - 1500)) / 100 - offset - (color === 'white' ? fit.white : 0)) / fit.sd
+  return (value - fit.base - fit.slope * within(rating, 800, 2200) - offset - (color === 'white' ? fit.white : 0)) / fit.sd
 }
 
 /** With fewer games almost everybody would look average */

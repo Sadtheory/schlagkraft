@@ -1,9 +1,9 @@
 // Checks whether players over the board make the same mistakes as players on Lichess, and computes `BOARD` of
-// src/analysis/reference.ts, how often each case happens there.
+// src/analysis/reference.ts, how often each case happens there, and src/analysis/style-board.json, how they play there.
 // usage: node scripts/board.mjs <broadcasts.pgn>, unpacked from https://database.lichess.org/#broadcasts (CC BY-SA 4.0)
 
 import { fork } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { runnerImport } from 'vite'
 
@@ -11,6 +11,8 @@ const load = async (path) => (await runnerImport(path, { configFile: false, logL
 const { parsePgn, normaliseMoves, pgnDate } = await load('./src/import/pgn.ts')
 const { Chess } = await load('./src/analysis/chess.ts')
 const { observe, parentOf, SKILLS } = await load('./src/analysis/skills.ts')
+const { TRAITS, traitsOf } = await load('./src/analysis/traits.ts')
+const { deviation } = await load('./src/analysis/style.ts')
 const { AREA_SIGMA, MIN_SIGMA, verdictOf } = await load('./src/analysis/profile.ts')
 const { dispersionOf, expectedRate, oldRating, toLichess } = await load('./src/analysis/reference.ts')
 
@@ -82,7 +84,7 @@ if (process.send) {
       const playedAt = pgnDate(tags.UTCDate ?? tags.Date)
       const game = { id: '', source: 'otb', color: side.toLowerCase(), score: SCORES[raw.result][+(side === 'Black')], moves, clocks: raw.clocks.every((c) => c !== null) ? raw.clocks : undefined, control, ...analysis }
       const seen = observe(game, book)
-      rows.push({ who: tags[`${side}FideId`], elo: Number(tags[`${side}Elo`]), rating: toLichess(oldRating(Number(tags[`${side}Elo`]), playedAt), 'otb'), seen: SKILLS.map((s) => [seen[s].exposure, seen[s].events.length]) })
+      rows.push({ who: tags[`${side}FideId`], elo: Number(tags[`${side}Elo`]), rating: toLichess(oldRating(Number(tags[`${side}Elo`]), playedAt), 'otb'), color: game.color, traits: traitsOf(game, book), seen: SKILLS.map((s) => [seen[s].exposure, seen[s].events.length]) })
     }
   }
   process.send({ rows, lost }, () => process.exit(0))
@@ -172,3 +174,20 @@ console.log(`found with the rates from online games: ${verdicts(online)}, with o
 console.log(`const BOARD: Record<Skill, readonly [base: number, slope: number]> = {`)
 for (let i = 0; i < SKILLS.length; i += 5) console.log(`  ${SKILLS.slice(i, i + 5).map((s, j) => `${s}: [${fits[i + j].map((v) => Number(v.toFixed(3))).join(', ')}]`).join(', ')},`)
 console.log('}')
+
+// How a typical game over the board is played, for the scales of the type of player: base, slope per 100 points, White
+function solve(A, b) {
+  const M = A.map((row, i) => [...row, b[i]])
+  for (let i = 0; i < M.length; i++) for (let k = 0; k < M.length; k++) if (k !== i) M[k] = M[k].map((v, j) => v - (M[k][i] / M[i][i]) * M[i][j])
+  return M.map((row, i) => row.at(-1) / row[i])
+}
+const styles = {}
+for (const trait of TRAITS) {
+  const data = rows.filter((r) => r.traits[trait] !== null)
+  const X = data.map((r) => [1, (r.rating - 1500) / 100, +(r.color === 'white')])
+  const [base, slope, white] = solve([0, 1, 2].map((i) => [0, 1, 2].map((j) => sum(X, (x) => x[i] * x[j]))), [0, 1, 2].map((i) => X.reduce((n, x, k) => n + x[i] * data[k].traits[trait], 0))).map((v) => Number(v.toFixed(4)))
+  styles[trait] = { base, slope, white }
+  const off = (list) => (sum(list, (r) => deviation(trait, r.traits[trait], r.rating, 'classical', r.color)) / list.length).toFixed(2)
+  console.log(`${trait}: compared with long games online ${off(data)} units of the scatter between games, by Elo ${BANDS.slice(1).map((to, i) => off(data.filter((r) => r.elo >= BANDS[i] && r.elo < to))).join(' ')}`)
+}
+writeFileSync('src/analysis/style-board.json', JSON.stringify(styles, null, 1) + '\n')

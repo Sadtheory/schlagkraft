@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import type { SkillResult, Verdict } from '../src/analysis/profile'
 import { areaOf, type Skill } from '../src/analysis/skills'
-import { highlightsOf, treeOf } from '../src/components/highlights'
+import { highlightsOf, leanOf, treeOf } from '../src/components/highlights'
 
 const none = { ratio: null, error: Infinity }
 const skill = (name: Skill, verdict: Verdict, ratio: number | null = 1, error = 0.1): SkillResult => ({
-  rate: null, skill: name, area: areaOf(name), ratio, likely: ratio, error, count: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
+  rate: null, skill: name, area: areaOf(name), ratio, likely: ratio, error, count: 5, weighted: 5, usual: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
 })
 const names = (list: SkillResult[]) => list.map((s) => s.skill)
+
+describe('leanOf', () => {
+  const m = (count: number, usual: number, ratio = count / usual, name: Skill = 'endgame') => leanOf({ skill: name, count, usual, ratio })
+
+  it('names a tendency long before it is proven', () => {
+    expect([m(9, 4), m(1, 6), m(5, 4), m(0, 0.4), m(2, 0.2)]).toEqual(['weakness', 'strength', null, null, null])
+    expect(m(9, 4, 2, 'savedGame')).toBe('strength')
+  })
+
+  it('says nothing if recent games point to the other side', () => {
+    expect(m(9, 4, 0.8)).toBeNull()
+  })
+})
 
 describe('highlightsOf', () => {
   it('shows every proven result and hides the rest', () => {

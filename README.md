@@ -25,7 +25,7 @@ Base weight, halved every six months (`src/model/weights.ts`):
 | Online blitz, correspondence | 0.5 |
 | Online bullet | 0.25 |
 
-Over-the-board games get a minimum share of the result, so that hundreds of online games do not drown them out: 40% with at least 10 games whose age factors add up to 5 (about 10 games spread over the last year), proportionally less with fewer or older games.
+Over-the-board games get a minimum share of the result, so that hundreds of online games do not drown them out: 60% with at least 10 games whose age factors add up to 5 (about 10 games spread over the last year), proportionally less with fewer or older games.
 
 In a PGN file sorted by date, a game without a date gets one between its neighbours. Without such neighbours it counts as one year old. Online games exported as PGN are recognised by their `Site` and `Link` tags and keep their online weight.
 
@@ -171,6 +171,10 @@ The page has five topics: tactics, opening, middlegame, endgame, time and advant
 
 With analysed games of both kinds a table compares them side by side, each with players of the same strength. A switch limits the whole section to one kind. Both parts share the scales (`only` in `buildProfile`).
 
+A few recent tournament games weigh as much as hundreds online, so all games together can be less certain than those online alone. The proof of one side is therefore enough for a strength or weakness, if all games together still differ by 15% and the other side does not lean the other way (`provenBy`).
+
+Games over the board are few, so little can be proven there. Results without a proof therefore show the number of cases, how many others would have in the same games, and a tendency from one standard error on (`leanOf`). The table also lists up to four areas with at least four cases and clearly more than usual over the board.
+
 ### Raised ratings
 
 Lower ratings over the board were raised once without anybody becoming stronger: by [FIDE](https://handbook.fide.com/chapter/B022024) on 1 March 2024 (+40% of the distance to 2000) and by the [German federation](https://www.schachbund.de/news/informationen-zur-einfuehrung-des-wertungsportals-und-der-anpassung-der-dwz.html) on 8 June 2026 (below 1000 +400, up to 2110 0.64 × old + 760). Both formulas differ by at most 40 points from 1000 on, so the German one stands for both (`afterRaise`, `beforeRaise`).
@@ -206,6 +210,8 @@ The results compare the score with the one expected from both ratings, in games 
 
 What an opening leads to comes from games of other players, only sound ones with at least 30 games.
 
+Games over the board are compared with a typical game over the board (`src/analysis/style-board.json`, from the same broadcasts as `BOARD`, written by `scripts/board.mjs`). People advance less and keep more pieces there than online: by 0.4 of the scatter between games, more than most players differ from each other.
+
 `node scripts/style.mjs games.ndjson` computes the values (`src/analysis/style-values.json`) from the same file as above.
 
 ## Backup
@@ -239,7 +245,7 @@ The progress is stored in IndexedDB under the moves that lead to the position, s
 - Weaknesses choose the Lichess puzzle theme: mates `mateIn1` to `mateIn3` by rating, captures `hangingPiece`, forks `fork`, pins `pin`, discovered attacks `discoveredAttack`, defenders `capturingDefender`, sacrifices `sacrifice`, counterstrikes `intermezzo`. A weak motif replaces the group it belongs to. If at least 1.3 times the typical rate is to be expected, the plan starts with the level "Easier". Few saved games choose `defensiveMove`.
 - `kingsideAttack` for the own attack, `defensiveMove` for defending the king.
 - Weak endgames choose the Lichess theme of their material, `endgame` if there is none, weak openings come first in Zugkraft. Time trouble, hasty mistakes, wasted wins, the middlegame and the areas of the opening get a habit to practise, at most three at once. The first one is the resolution for the long games.
-- Weaknesses without puzzles on Lichess, for example wrong trades, are practised with the own mistakes of that kind (`src/training/topics.ts`), at most two per week. The longest units go to them. In turn with them comes the most frequent mistake of the middlegame, whether or not others make it as often. Wrong trades are mixed with missed ones, because otherwise the answer would always be not to trade.
+- Weaknesses without puzzles on Lichess, for example wrong trades, are practised with the own mistakes of that kind (`src/training/topics.ts`), at most two per week. The longest units go to them. In turn with them comes the most frequent mistake of the middlegame by the weight of the games, whether or not others make it as often. Wrong trades are mixed with missed ones, because otherwise the answer would always be not to trade.
 - Without a proven weakness the plan works on the levers for the next level instead.
 - The own books (tab "My books", `src/plan/reading.ts`) appear where their topic fits, with the page to go on from. A tactics book takes turns with the Lichess puzzles for the weaknesses and replaces the mixed ones. A book about strategy or trades gets 10% of the time, half of it from games and half from tactics. Several books about one topic take turns, finished ones are left out.
 

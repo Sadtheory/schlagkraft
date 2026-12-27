@@ -55,6 +55,16 @@ describe('reference', () => {
     expect(hung(many(60, 6, { ...rated, source: 'otb' })).ratio!).toBeGreaterThan(2 * hung(many(60, 6, { myRating: 1700, speed: 'classical' })).ratio!)
   })
 
+  it('keeps what is proven online when some games over the board weigh a lot', () => {
+    const online = many(200, 40)
+    expect(hung(online).verdict).toBe('weakness')
+    const with20 = (hanging: number) => hung([...online, ...many(20, hanging, { source: 'otb', myRating: 1500 })])
+    expect(with20(1).verdict).toBe('weakness')
+    // The games over the board point the other way
+    const against = [...online, ...many(150, 0, { source: 'otb', myRating: 1500 })]
+    expect(hung(against).verdict).not.toBe('weakness')
+  })
+
   it('moves other ratings to the scale of Lichess', () => {
     expect([toLichess(1500, 'lichess'), toLichess(1500, 'chesscom'), toLichess(1500, 'otb')]).toEqual([1500, 1700, 1800])
   })

@@ -101,7 +101,7 @@
       <button type="button" disabled={busy} onclick={() => (raw = [])}>{t('Abbrechen', 'Cancel')}</button>
     </div>
   {:else}
-    <p class="note">{t('Partien am echten Brett zählen dreifach. Die Datei bleibt in deinem Browser.', 'Over-the-board games count three times. The file stays in your browser.')}</p>
+    <p class="note">{t('Partien am echten Brett zählen mindestens dreifach. Die Datei bleibt in deinem Browser.', 'Over-the-board games count at least three times. The file stays in your browser.')}</p>
     <label class="file button">
       {t('Dateien wählen', 'Choose files')}
       <input type="file" accept={ACCEPT} multiple onchange={read} />

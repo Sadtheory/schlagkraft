@@ -8,7 +8,7 @@ import { buildPlan, focusesOf } from '../src/plan/plan'
 
 const none = { ratio: null, error: Infinity }
 const skill = (name: Skill, ratio: number, verdict: Verdict = 'weakness'): SkillResult => ({
-  rate: null, skill: name, area: areaOf(name), ratio, likely: ratio, error: 0.1, count: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
+  rate: null, skill: name, area: areaOf(name), ratio, likely: ratio, error: 0.1, count: 5, weighted: 5, usual: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
 })
 const profile = (skills: SkillResult[], rating: number | null = 1500, openings: OpeningResult[] = []): Profile => ({ games: 50, unrated: 0, mistakes: 0, unnamed: 0, rating, board: null, skills, openings })
 const HOURS = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 20, 40]
@@ -121,7 +121,7 @@ describe('other weaknesses', () => {
   })
 
   it('practises a weakness without Lichess puzzles with own mistakes, in turn with the most frequent one', () => {
-    const p = profile([skill('badTrade', 1.7), skill('knightForBishop', 2.4), { ...skill('midAllowed', 1, 'typical'), count: 500 }])
+    const p = profile([skill('badTrade', 1.7), skill('knightForBishop', 2.4), { ...skill('midAllowed', 1, 'typical'), count: 500, weighted: 500 }])
     const plan = buildPlan(5, 4, p)
     expect(plan.frequent).toBe('midAllowed')
     const time = (topic: Skill) => plan.days.flat().filter((s) => s.topic === topic).reduce((sum, s) => sum + s.minutes, 0)

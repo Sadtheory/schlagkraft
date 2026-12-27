@@ -51,6 +51,10 @@ export interface SkillResult extends Comparison {
   area: Area
   /** number of cases, unweighted */
   count: number
+  /** the same by the weight of the games, so mostly over the board if there are enough */
+  weighted: number
+  /** as many cases others would have in these games, unweighted */
+  usual: number
   /** how often it could have happened, unweighted */
   chances: number
   verdict: Verdict
@@ -226,14 +230,10 @@ export function rowsOf(all: Game[], now: number, ownRating: number | null, book:
   return { rows, analysed, offsets, common }
 }
 
-/**
- * With `only` a part of the games is evaluated. The scales still come from all of them.
- */
-export function buildProfile(all: Game[], now: number, ownRating: number | null, book: OpeningBook | null = null, only: (game: Game) => boolean = () => true): Profile {
-  const { rows, analysed, offsets, common } = rowsOf(all, now, ownRating, book, only)
-  const rated = analysed.filter((g) => g.myRating)
-  const style = styleOf(rows, book)
+const sigmaOf = (skill: Skill) => (parentOf(skill) ? AREA_SIGMA : MIN_SIGMA)
 
+/** Evaluates each skill in these games, the latest first */
+function skillsOf(rows: Row[], now: number): { of: (skill: Skill) => SkillResult; today: number; current: Row[] } {
   // Progress is measured against one fixed rating. Otherwise a rising rating would hide it.
   const dated = rows.filter((r) => r.game.playedAt !== null).map((r) => ({ ...r, weight: baseWeight(r.game) }))
   dated.sort((a, b) => a.game.playedAt! - b.game.playedAt!)
@@ -250,8 +250,66 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
     else byMonth.set(month, [r])
   }
 
+  const of = (skill: Skill): SkillResult => {
+    const more = MORE_IS_BETTER.has(skill)
+    const overall = compare(rows, skill)
+    const now3 = compare(recent, skill, today)
+    const before = compare(earlier, skill, today)
+    const cases = rows.flatMap(({ game, seen }) => seen[skill].events.map((e) => ({ e, game })))
+    return {
+      skill,
+      area: areaOf(skill),
+      ...overall,
+      likely: likelyFor(skill, overall),
+      rate: rateOf(rows, skill, overall.ratio),
+      count: cases.length,
+      weighted: rows.reduce((n, { seen, weight }) => n + weight * seen[skill].events.length, 0),
+      usual: rows.reduce((n, { seen, speed, rating }) => n + seen[skill].exposure * expectedRate(skill, speed, rating), 0),
+      chances: rows.reduce((n, { seen }) => n + seen[skill].exposure, 0),
+      verdict: verdictOf(overall, more, sigmaOf(skill)),
+      missingGames: overall.error > MAX_ERROR && overall.ratio !== null ? Math.ceil(rows.length * ((overall.error / MAX_ERROR) ** 2 - 1)) : 0,
+      recent: now3,
+      earlier: before,
+      trend: trendOf(now3, before, more),
+      months: [...byMonth]
+        .map(([month, games]) => ({ month, games: games.length, ...compare(games, skill, today) }))
+        .filter((m) => m.error <= MAX_MONTH_ERROR),
+      examples: cases.slice(0, EXAMPLES).map(({ e, game }): Example => ({ ...e, game })),
+    }
+  }
+  return { of, today, current }
+}
+
+/** What only one side proves has to be this large in all games together */
+const MIN_DIFFERENCE = 0.15
+const proven = (v: Verdict) => v === 'strength' || v === 'weakness'
+
+/**
+ * A few games over the board weigh as much as hundreds online. All together may then prove less than the games
+ * online alone. So the proof of one side is enough, if the sum still differs noticeably and the other side does not
+ * point the other way.
+ */
+function provenBy(sides: Comparison[], together: Comparison, moreIsBetter: boolean, sigma: number): Verdict | null {
+  for (const side of sides) {
+    const verdict = verdictOf(side, moreIsBetter, sigma)
+    if (!proven(verdict)) continue
+    /** the difference in the direction of this side */
+    const along = (c: Comparison) => (c.ratio === null ? 0 : (c.ratio - 1) * Math.sign(side.ratio! - 1))
+    if (along(together) >= MIN_DIFFERENCE && sides.every((other) => along(other) > -other.error)) return verdict
+  }
+  return null
+}
+
+/** With `only` a part of the games is evaluated. The scales still come from all of them. */
+export function buildProfile(all: Game[], now: number, ownRating: number | null, book: OpeningBook | null = null, only: (game: Game) => boolean = () => true): Profile {
+  const { rows, analysed, offsets, common } = rowsOf(all, now, ownRating, book, only)
+  const rated = analysed.filter((g) => g.myRating)
+  const style = styleOf(rows, book)
+
   const newest = [...rows].sort((a, b) => (b.game.playedAt ?? -Infinity) - (a.game.playedAt ?? -Infinity) || 0)
   const errors = newest.flatMap(({ game }) => tacticsOf(game).errors)
+  const whole = skillsOf(newest, now)
+  const { today, current } = whole
 
   const totals: Totals = { kinds: { tactical: 0, positional: 0, pawn: 0, trade: 0 }, phases: { opening: 0, middlegame: 0, endgame: 0 } }
   for (const { game } of rows) {
@@ -262,30 +320,14 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
     }
   }
 
+  const halves = [newest.filter((r) => r.speed !== 'board'), newest.filter((r) => r.speed === 'board')]
+  const settled = (skill: Skill | Skill[], together: Comparison, more = false, sigma = MIN_SIGMA) => {
+    const verdict = verdictOf(together, more, sigma)
+    return proven(verdict) || !halves.every((h) => h.length) ? verdict : (provenBy(halves.map((h) => compare(h, skill)), together, more, sigma) ?? verdict)
+  }
   const skills = SKILLS.map((skill): SkillResult => {
-    const more = MORE_IS_BETTER.has(skill)
-    const overall = compare(rows, skill)
-    const now3 = compare(recent, skill, today)
-    const before = compare(earlier, skill, today)
-    const cases = newest.flatMap(({ game, seen }) => seen[skill].events.map((e) => ({ e, game })))
-    return {
-      skill,
-      area: areaOf(skill),
-      ...overall,
-      likely: likelyFor(skill, overall),
-      rate: rateOf(rows, skill, overall.ratio),
-      count: cases.length,
-      chances: rows.reduce((n, { seen }) => n + seen[skill].exposure, 0),
-      verdict: verdictOf(overall, more, parentOf(skill) ? AREA_SIGMA : MIN_SIGMA),
-      missingGames: overall.error > MAX_ERROR && overall.ratio !== null ? Math.ceil(rows.length * ((overall.error / MAX_ERROR) ** 2 - 1)) : 0,
-      recent: now3,
-      earlier: before,
-      trend: trendOf(now3, before, more),
-      months: [...byMonth]
-        .map(([month, games]) => ({ month, games: games.length, ...compare(games, skill, today) }))
-        .filter((m) => m.error <= MAX_MONTH_ERROR),
-      examples: cases.slice(0, EXAMPLES).map(({ e, game }): Example => ({ ...e, game })),
-    }
+    const result = whole.of(skill)
+    return { ...result, verdict: settled(skill, result, MORE_IS_BETTER.has(skill), sigmaOf(skill)) }
   })
   const latest = all.filter((g) => g.source === 'otb' && g.myRating && g.playedAt !== null).sort((a, b) => b.playedAt! - a.playedAt!).slice(0, BOARD_GAMES)
   const board: Profile['board'] = ownRating ? { rating: ownRating, from: 'own' } : latest.length ? { rating: afterRaise(median(latest.map((g) => oldRating(g.myRating!, g.playedAt)))), from: 'games' } : current.length ? { rating: toBoard(today), from: 'online' } : null
@@ -294,7 +336,7 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
     const areas = TYPES.map((type): AreaResult => {
       const result = compare(rows, AREAS[type])
       const key = AREAS[type].length > 1 ? (type as 'tactician' | 'strategist' | 'clock') : AREAS[type][0]
-      return { type, ...result, likely: likelyFor(key, result), verdict: verdictOf(result) }
+      return { type, ...result, likely: likelyFor(key, result), verdict: settled(AREAS[type], result) }
     })
     const weak = weakSpotOf(skills)
     // An endgame or the clock has little to do with the opening
