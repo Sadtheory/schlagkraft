@@ -8,13 +8,13 @@
   import { locale, plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
-  import { nameAs, openingName, SKILL_NAMES as NAMES } from './names'
+  import { abilityInList, abilityName, openingName } from './names'
   import Amounts from './Amounts.svelte'
   import Bars from './Bars.svelte'
   import Board from './Board.svelte'
   import { linkTo, moveNumber, san } from './moves'
   import RatioChart from './RatioChart.svelte'
-  import { compared, expected } from './rates'
+  import { compared, counted, expected } from './rates'
   import { excessOf, highlightsOf, leanOf, treeOf } from './highlights'
 
   const RULES: Record<Skill, () => string> = {
@@ -152,22 +152,22 @@
     opening: [{ title: () => t('Teilgebiete der Eröffnungsphase', 'Areas of the opening phase'), skills: OPENING_AREAS }],
     middlegame: [
       { title: () => t('Mittelspiel nach Lage', 'Middlegame by situation'), skills: SITUATIONS },
-      { title: () => t('Mittelspiel nach Fehlerart', 'Middlegame by kind of mistake'), skills: KINDS },
+      { title: () => t('Mittelspiel nach Art', 'Middlegame by kind'), skills: KINDS },
       { title: () => t('Mittelspiel nach Plan', 'Middlegame by plan'), skills: PLANS },
     ],
     tacticalMistake: [
-      { title: () => t('Taktische Fehler nach Motiv', 'Tactical mistakes by motif'), skills: THEMES },
+      { title: () => t('Taktik nach Motiv', 'Tactics by motif'), skills: THEMES },
       { title: () => t('Wer hatte die Chance?', 'Who had the chance?'), skills: SIDES },
     ],
     midCapture: [{ title: () => t('Andere Schlagzüge genauer', 'Other captures in detail'), skills: CAPTURES }],
-    badTrade: [{ title: () => t('Falscher Abtausch nach Tauschart', 'Bad trades by kind'), skills: TRADES }],
+    badTrade: [{ title: () => t('Abtausch nach Tauschart', 'Trades by kind'), skills: TRADES }],
     endgame: [{ title: () => t('Endspiele nach Material', 'Endgames by material'), skills: ENDGAMES }],
   }
   const partsOf = (skill: Skill) => (PARTS[skill] ?? []).map((p) => ({ title: p.title(), skills: inOrder((result?.skills ?? []).filter((m) => p.skills.includes(m.skill))) }))
 
   const named = (verdict: 'strength' | 'weakness') => [
     ...(result?.skills ?? []).filter((m) => m.verdict === verdict)
-      .map((m) => nameAs(m.skill, verdict)),
+      .map((m) => abilityInList(m.skill)),
     ...(result?.openings ?? []).filter((o) => o.verdict === verdict).map((o) => openingName(o)),
   ]
   const weak = $derived(named('weakness'))
@@ -178,7 +178,7 @@
       .filter((m) => (m.verdict === 'unclear' || m.verdict === 'unknown') && leanOf(m, LEANING) === verdict)
       .sort((a, b) => Math.abs(Math.log(b.likely!)) - Math.abs(Math.log(a.likely!)))
       .slice(0, 3)
-      .map((m) => nameAs(m.skill, verdict))
+      .map((m) => abilityInList(m.skill))
   const suspects = $derived(leaning('weakness'))
   const hopes = $derived(leaning('strength'))
   /** Share of the weight that is not analysed yet. Games analysed on Lichess are often the good ones, so the rest can change a lot. */
@@ -198,7 +198,7 @@
   let opened = $state<Partial<Record<Skill, boolean>>>({})
 
   const number = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: n < 9.95 ? 1 : 0 })
-  const cases = (m: SkillResult) => t(`${plural(m.count, 'Fall', 'Fälle', '', '')}, üblich ${number(m.usual)}`, `${plural(m.count, '', '', 'case', 'cases')}, usual ${number(m.usual)}`)
+  const cases = (m: SkillResult) => `${counted(m.skill, m.count)}, ${t('üblich', 'usual')} ${number(m.usual)}`
   /** Without a proof it still says where the result leans to */
   function label(m: SkillResult): { icon: string; text: string } {
     const { icon, text } = VERDICTS[m.verdict]
@@ -216,7 +216,7 @@
       if (m.skill === 'timeTrouble' || m.skill === 'hasty') return t('Dafür fehlen Uhrzeiten. Lade ältere Online-Partien neu, dann kommen sie dazu.', 'The clock times are missing. Load older online games again to add them.')
       return t('Dazu gab es in deinen Partien noch keine Stellung.', 'Your games had no such position yet.')
     }
-    return m.verdict === 'unclear' ? cases(m) : `${expected(m)} · ${plural(m.count, 'Fall', 'Fälle', 'case', 'cases')}`
+    return m.verdict === 'unclear' || !m.ratio ? cases(m) : `${counted(m.skill, m.count)}, ${expected(m)}`
   }
 
   function happened(m: SkillResult): string {
@@ -236,7 +236,7 @@
     <details ontoggle={(e) => (opened[m.skill] = e.currentTarget.open)}>
       <summary>
         <span class="verdict {m.verdict}"><span aria-hidden="true">{label(m).icon}</span> {label(m).text}</span>
-        <span class="text"><strong>{NAMES[m.skill]()}</strong> <span class="note">{summary(m)}</span> <span class="trend">{TRENDS[m.trend]()}</span></span>
+        <span class="text"><strong>{abilityName(m.skill)}</strong> <span class="note">{summary(m)}</span> <span class="trend">{TRENDS[m.trend]()}</span></span>
         {#if m.rate && m.verdict !== 'unknown'}<Bars rate={m.rate} verdict={m.verdict} skill={m.skill} />{/if}
       </summary>
       <p>{RULES[m.skill]()} {happened(m)}</p>
@@ -280,7 +280,7 @@
 {#snippet side(m: SkillResult)}
   <td class={m.verdict}>
     <span aria-hidden="true">{label(m).icon}</span> {label(m).text}
-    {#if m.usual}<br /><span class="note">{proven(m) ? `${expected(m)}, ` : ''}{cases(m)}</span>{/if}
+    {#if m.usual}<br /><span class="note">{cases(m)}{proven(m) && m.ratio ? `, ${expected(m)}` : ''}</span>{/if}
   </td>
 {/snippet}
 
@@ -305,10 +305,10 @@
           </tr>
         </thead>
         <tbody>
-          {#each sides as s (s.skill)}<tr><td>{NAMES[s.skill]()}</td>{@render side(s.board)}{@render side(s.online)}</tr>{/each}
+          {#each sides as s (s.skill)}<tr><td>{abilityName(s.skill)}</td>{@render side(s.board)}{@render side(s.online)}</tr>{/each}
         </tbody>
       </table>
-      <p class="note">{t('Verglichen wirst du jeweils mit Spielern deiner Stärke. „Üblich“ ist, wie viele Fälle sie in denselben Partien hätten. „Eher“ heißt: Die Zahl weicht ab, es kann aber noch Zufall sein.', 'Each side is compared with players of your strength. “Usual” is how many cases they would have in the same games. “Rather” means that the number differs, but it may still be chance.')}</p>
+      <p class="note">{t('Verglichen wirst du jeweils mit Spielern deiner Stärke. „Üblich“ ist, wie viele es bei ihnen in denselben Partien wären. „Eher“ heißt: Die Zahl weicht ab, es kann aber noch Zufall sein.', 'Each side is compared with players of your strength. “Usual” is how many they would have in the same games. “Rather” means that the number differs, but it may still be chance.')}</p>
       <div class="order" role="group" aria-label={t('Welche Partien', 'Which games')}>
         <button type="button" aria-pressed={view === 'all'} onclick={() => (view = 'all')}>{t('Alles zusammen', 'All together')}</button>
         <button type="button" aria-pressed={view === 'board'} onclick={() => (view = 'board')}>{t('Nur am Brett', 'Only over the board')}</button>
@@ -337,7 +337,7 @@
       <h3>{t('Was machst du anders als gleich starke Spieler?', 'What do you do differently from equally strong players?')}</h3>
       {#if weak.length}<p><strong class="weakness">{t('Schwächen', 'Weaknesses')}:</strong> {weak.join(', ')}</p>{/if}
       {#if strong.length}<p><strong class="strength">{t('Stärken', 'Strengths')}:</strong> {strong.join(', ')}</p>{/if}
-      {#if view === 'all' && striking.length}<p><strong>{t('Am Brett fällt auf', 'Striking over the board')}:</strong> {striking.map((m) => `${nameAs(m.skill, 'weakness')} (${cases(m)})`).join(', ')}</p>{/if}
+      {#if view === 'all' && striking.length}<p><strong>{t('Am Brett fällt auf', 'Striking over the board')}:</strong> {striking.map((m) => `${abilityInList(m.skill)} (${cases(m)})`).join(', ')}</p>{/if}
       {#if !weak.length && !strong.length}
         <p>
           {t(
@@ -357,8 +357,8 @@
       <h3>{t('Das Wichtigste zu jedem Thema', 'The most important of each topic')}</h3>
       <p class="note">
         {t(
-          'Hier steht, wo du deutlich abweichst, und zu jedem Thema mindestens das Auffälligste. „8 % der Partien“ heißt: In 8 von 100 Partien kommt es mindestens einmal vor. Die Balken zeigen deine bisherigen Partien. „Vermutlich 20 % öfter“ ist vorsichtiger: So groß bleibt der Abstand vermutlich, wenn man den Zufall abzieht. „Andere“ sind Spieler mit deiner Wertung und Bedenkzeit. Klapp eine Zeile auf, dann siehst du deine letzten Beispiele auf dem Brett.',
-          'This shows where you clearly differ, and for each topic at least the most striking result. “8% of the games” means that it happens at least once in 8 of 100 games. The bars show your games so far. “Probably 20% more often” is more careful: that is how large the difference probably stays without the part that is chance. “Others” are players with your rating and time control. Open a row to see your latest examples on the board.',
+          'Jeder Bereich heißt nach dem, was man dafür können muss. Gezählt werden meist die Fehler dabei: Wer weniger macht als andere, hat dort eine Stärke. Hier steht, wo du deutlich abweichst, und zu jedem Thema mindestens das Auffälligste. „8 % der Partien“ heißt: In 8 von 100 Partien passiert der Fehler mindestens einmal. Die Balken zeigen deine bisherigen Partien. „Vermutlich 20 % öfter“ ist vorsichtiger: So groß bleibt der Abstand vermutlich, wenn man den Zufall abzieht. „Andere“ sind Spieler mit deiner Wertung und Bedenkzeit. Klapp eine Zeile auf, dann siehst du deine letzten Beispiele auf dem Brett.',
+          'Each area is named after what it takes. Mostly the mistakes in it are counted: whoever makes fewer than others has a strength there. This shows where you clearly differ, and for each topic at least the most striking result. “8% of the games” means that it happens at least once in 8 of 100 games. The bars show your games so far. “Probably 20% more often” is more careful: that is how large the difference probably stays without the part that is chance. “Others” are players with your rating and time control. Open a row to see your latest examples on the board.',
         )}
       </p>
       <div class="order" role="group" aria-label={t('Reihenfolge', 'Order')}>

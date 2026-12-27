@@ -256,6 +256,14 @@ describe('next level', () => {
     expect(levers[0].own).toBeCloseTo(12)
   })
 
+  it('puts levers of the same topic together and leaves room for other topics', () => {
+    const p = profile([typical('midMaterial', 60), typical('midCapture', 55), typical('midPin', 50), typical('midFork', 45), typical('badTrade', 5, 1.3), typical('endgame', 4)])
+    const topics = leversOf(p).map((l) => l.topic)
+    expect(topics.filter((name) => name === 'tactics')).toHaveLength(2)
+    expect(topics.slice(0, 2)).toEqual(['tactics', 'tactics'])
+    expect(new Set(topics)).toEqual(new Set(['tactics', 'trades', 'endgame']))
+  })
+
   it('names the most frequent mistake to somebody who is ahead everywhere', () => {
     expect(leversOf(profile([typical('midMaterial', 10, 0.4), typical('opening', 20, 0.5)])).map((l) => l.skill)).toEqual(['opening'])
   })

@@ -6,7 +6,7 @@
   import { language, locale, t } from '../state/i18n.svelte'
   import { profile } from '../state/profile.svelte'
   import { HABITS, THEMES } from './advice'
-  import { SKILL_NAMES, topicName } from './names'
+  import { abilityName, topicName } from './names'
   import { puzzlesAbout, topicOf } from '../training/topics'
   import { puzzles } from '../state/puzzles.svelte'
   import { training } from '../state/training.svelte'
@@ -22,10 +22,11 @@
 
   // One decimal is enough, but two equal numbers would look like no difference
   const amount = (n: number, digits: number) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  function gap({ own, next }: Lever): string {
-    if (own <= next) return t(`Du machst davon etwa ${amount(own, 1)} in 10 Partien. Damit bist du hier schon besser als Spieler mit ${goal}, aber es ist dein häufigster Fehler.`, `You make about ${amount(own, 1)} of these in 10 games. You are already better at this than players with ${goal}, but it is your most frequent mistake.`)
+  function gap({ own, next }: Lever, short = false): string {
+    if (own <= next) return t(`Du machst hier etwa ${amount(own, 1)} Fehler in 10 Partien. Damit bist du hier schon besser als Spieler mit ${goal}, aber hier passieren dir die meisten.`, `You make about ${amount(own, 1)} mistakes here in 10 games. You are already better at this than players with ${goal}, but this is where most of yours happen.`)
     const digits = own.toFixed(1) === next.toFixed(1) ? 2 : 1
-    return t(`Du machst davon etwa ${amount(own, digits)} in 10 Partien, Spieler mit ${goal} etwa ${amount(next, digits)}.`, `You make about ${amount(own, digits)} of these in 10 games, players with ${goal} about ${amount(next, digits)}.`)
+    if (short) return t(`etwa ${amount(own, digits)} Fehler in 10 Partien, Spieler mit ${goal} etwa ${amount(next, digits)}.`, `about ${amount(own, digits)} mistakes in 10 games, players with ${goal} about ${amount(next, digits)}.`)
+    return t(`Du machst hier etwa ${amount(own, digits)} Fehler in 10 Partien, Spieler mit ${goal} etwa ${amount(next, digits)}.`, `You make about ${amount(own, digits)} mistakes here in 10 games, players with ${goal} about ${amount(next, digits)}.`)
   }
 
   function advice({ skill }: Lever): string {
@@ -39,7 +40,21 @@
       const list = puzzlesAbout(puzzles.all, topicOf(l.skill))
       const { fresh, due } = countsOf(list, training.progress, Date.now())
       const theme = focusesOf([{ ...result!.skills.find((s) => s.skill === l.skill)!, verdict: 'weakness' }], result!.rating ?? 1500)[0]?.theme
-      return { ...l, list, open: fresh + due, theme, book: books.find((b) => b.topic === l.topic)?.best }
+      return { ...l, list, open: fresh + due, theme }
+    }),
+  )
+  /** One card for each topic, so that no advice and no book comes twice */
+  const cards = $derived(
+    topics.map((topic) => {
+      const parts = steps.filter((l) => l.topic === topic)
+      const names = parts.map((l) => abilityName(l.skill)).join(t(' und ', ' and '))
+      return {
+        topic, parts,
+        title: topic === 'tactics' ? `${t('Taktik im Mittelspiel', 'Tactics in the middlegame')}: ${names}` : names,
+        advice: [...new Set(parts.map(advice))],
+        themes: [...new Set(parts.flatMap((l) => l.theme ?? []))],
+        book: books.find((b) => b.topic === topic)?.best,
+      }
     }),
   )
   function practise({ skill, list }: (typeof steps)[number]) {
@@ -60,16 +75,16 @@
       )}
     </p>
     <ol>
-      {#each steps as l, i (l.skill)}
+      {#each cards as c, i (c.topic)}
         <li class="card">
-          <h3>{i ? '' : t('Größter Hebel: ', 'Largest gain: ')}{l.topic === 'tactics' ? t('Taktik im Mittelspiel, ', 'Tactics in the middlegame, ') : ''}{SKILL_NAMES[l.skill]()}</h3>
-          <p>{gap(l)}</p>
-          <p><strong>{t('So übst du es:', 'How to practise it:')}</strong> {advice(l)}</p>
-          {#if l.book}<p><strong>{t('Dazu passt:', 'Suitable for it:')}</strong> {l.book.title}, {l.book.author}. <a href="#books">{t('Alternativen und Sprachen', 'Alternatives and languages')}</a></p>{/if}
-          {#if l.theme || l.open}
+          <h3>{i ? '' : t('Größter Hebel: ', 'Largest gain: ')}{c.title}</h3>
+          {#each c.parts as l (l.skill)}<p>{#if c.parts.length > 1}<strong>{abilityName(l.skill)}:</strong> {/if}{gap(l, c.parts.length > 1)}</p>{/each}
+          {#each c.advice as text, n (text)}<p>{#if !n}<strong>{t('So übst du es:', 'How to practise it:')}</strong> {/if}{text}</p>{/each}
+          {#if c.book}<p><strong>{t('Dazu passt:', 'Suitable for it:')}</strong> {c.book.title}, {c.book.author}. <a href="#books">{t('Alternativen und Sprachen', 'Alternatives and languages')}</a></p>{/if}
+          {#if c.themes.length || c.parts.some((l) => l.open)}
             <div class="row">
-              {#if l.open}<button type="button" aria-label={t(`Eigene Fehler üben: ${topicName(topicOf(l.skill))}`, `Practise own mistakes: ${topicName(topicOf(l.skill))}`)} onclick={() => practise(l)}>{t('Eigene Fehler üben', 'Practise own mistakes')}</button>{/if}
-              {#if l.theme}<a class="button" href="https://lichess.org/training/{l.theme}" target="_blank" rel="noreferrer">Lichess: {THEMES[l.theme]()}</a>{/if}
+              {#each c.parts.filter((l) => l.open) as l (l.skill)}<button type="button" aria-label={t(`Eigene Fehler üben: ${topicName(topicOf(l.skill))}`, `Practise own mistakes: ${topicName(topicOf(l.skill))}`)} onclick={() => practise(l)}>{t('Eigene Fehler üben', 'Practise own mistakes')}{c.parts.length > 1 ? `: ${topicName(topicOf(l.skill))}` : ''}</button>{/each}
+              {#each c.themes as theme (theme)}<a class="button" href="https://lichess.org/training/{theme}" target="_blank" rel="noreferrer">Lichess: {THEMES[theme]()}</a>{/each}
             </div>
           {/if}
         </li>

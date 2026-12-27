@@ -25,7 +25,8 @@ test('names a weakness, shows its trend and links to examples', async ({ page })
   const tactics = page.getByRole('region', { name: 'Stärken und Schwächen' })
   const row = tactics.locator('li > details').first()
   await expect(row).toContainText('Schwäche')
-  await expect(row).toContainText('Figur eingestellt')
+  await expect(row).toContainText('Figuren sichern')
+  await expect(row).toContainText('96 Fehler, vermutlich')
   await expect(row).toContainText('wird besser')
   await expect(tactics).toContainText('Keine Daten')
 
@@ -36,7 +37,7 @@ test('names a weakness, shows its trend and links to examples', async ({ page })
   expect(await tactics.locator('.skills > li').count()).toBeLessThan(10)
   await expect(tactics.getByRole('heading', { name: 'Mittelspiel nach Lage' })).toHaveCount(0)
   for (const summary of await tactics.locator('.more > summary').all()) await summary.click()
-  for (const name of ['Teilgebiete der Eröffnungsphase', 'Mittelspiel nach Lage', 'Mittelspiel nach Fehlerart', 'Mittelspiel nach Plan', 'Taktische Fehler nach Motiv', 'Wer hatte die Chance?', 'Andere Schlagzüge genauer', 'Falscher Abtausch nach Tauschart', 'Endspiele nach Material']) {
+  for (const name of ['Teilgebiete der Eröffnungsphase', 'Mittelspiel nach Lage', 'Mittelspiel nach Art', 'Mittelspiel nach Plan', 'Taktik nach Motiv', 'Wer hatte die Chance?', 'Andere Schlagzüge genauer', 'Abtausch nach Tauschart', 'Endspiele nach Material']) {
     await expect(tactics.getByRole('heading', { name })).toBeVisible()
   }
 

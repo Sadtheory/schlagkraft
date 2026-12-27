@@ -257,7 +257,7 @@ For each practised skill `src/analysis/effect.ts` compares the games since the f
 
 ### Next level
 
-`src/plan/level.ts` always names up to three levers, with or without a weakness. It compares the own mistakes per game with those of players 200 points stronger, for kinds of mistakes that do not overlap. The own number is the one to expect in later games. The gap counts by the root of how often the mistake is usual, because with the plain gap the opening came first for 52 of 83 players. Each lever comes with an exercise and a book.
+`src/plan/level.ts` always names up to three topics with at most two levers each, with or without a weakness. It compares the own mistakes per game with those of players 200 points stronger, for kinds of mistakes that do not overlap. The own number is the one to expect in later games. The gap counts by the root of how often the mistake is usual, because with the plain gap the opening came first for 52 of 83 players. Each topic comes with an exercise and a book.
 
 ### Books
 

@@ -4,7 +4,7 @@
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
   import { week } from '../state/week.svelte'
-  import { SKILL_NAMES } from './names'
+  import { mistakeName } from './names'
   import { compared } from './rates'
 
   const SHOWN = 8
@@ -38,7 +38,7 @@
   <ul aria-label={t('Geübte Bereiche', 'Practised areas')}>
     {#each effects as e (e.skill)}
       <li class="card">
-        <div><strong>{SKILL_NAMES[e.skill]()}</strong><br /><span class="note">{time(practised[e.skill]!.minutes)} {t('geübt seit', 'practised since')} {date(practised[e.skill]!.since)}</span></div>
+        <div><strong>{mistakeName(e.skill)}</strong><br /><span class="note">{time(practised[e.skill]!.minutes)} {t('geübt seit', 'practised since')} {date(practised[e.skill]!.since)}</span></div>
         {#if e.verdict === 'unknown'}
           <p class="note">{waiting(e)}</p>
         {:else}

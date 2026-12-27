@@ -2,7 +2,7 @@
 
 import type { Rate } from '../analysis/profile'
 import type { Skill } from '../analysis/skills'
-import { locale, t } from '../state/i18n.svelte'
+import { locale, plural, t } from '../state/i18n.svelte'
 
 /** 1.2 becomes "20% more often than others" */
 export function compared(ratio: number): string {
@@ -20,22 +20,29 @@ export function expected({ ratio, likely }: { ratio: number | null; likely: numb
   return ratio === 0 ? compared(0) : t(`vermutlich ${compared(likely!)}`, `probably ${compared(likely!)}`)
 }
 
+/** The number with what is counted, so that nobody takes mistakes for successes or the other way round */
+export function counted(skill: Skill, n: number): string {
+  if (skill === 'wastedWin') return plural(n, 'vergebener Gewinn', 'vergebene Gewinne', 'wasted win', 'wasted wins')
+  if (skill === 'savedGame') return plural(n, 'gerettete Partie', 'gerettete Partien', 'saved game', 'saved games')
+  return plural(n, 'Fehler', 'Fehler', 'mistake', 'mistakes')
+}
+
 /** What the percentages refer to, for skills that are measured by their chances */
 const CHANCES: Partial<Record<Skill, () => string>> = {
-  missedMate: () => t('der möglichen Matts', 'of the possible mates'),
-  wastedWin: () => t('der Gewinnstellungen', 'of the won positions'),
-  savedGame: () => t('der Verluststellungen', 'of the lost positions'),
-  bishopForKnight: () => t('dieser Tausche', 'of these trades'),
-  knightForBishop: () => t('dieser Tausche', 'of these trades'),
-  minorTrade: () => t('dieser Tausche', 'of these trades'),
-  rookTrade: () => t('der Turmtausche', 'of the rook trades'),
-  queenTrade: () => t('der Damentausche', 'of the queen trades'),
+  missedMate: () => t('der möglichen Matts übersehen', 'of the possible mates missed'),
+  wastedWin: () => t('der Gewinnstellungen vergeben', 'of the won positions wasted'),
+  savedGame: () => t('der Verluststellungen gerettet', 'of the lost positions saved'),
+  bishopForKnight: () => t('dieser Tausche falsch', 'of these trades wrong'),
+  knightForBishop: () => t('dieser Tausche falsch', 'of these trades wrong'),
+  minorTrade: () => t('dieser Tausche falsch', 'of these trades wrong'),
+  rookTrade: () => t('der Turmtausche falsch', 'of the rook trades wrong'),
+  queenTrade: () => t('der Damentausche falsch', 'of the queen trades wrong'),
 }
 
 /** Always in percent. Below ten there is one decimal, for both numbers alike. */
 export function shownRate(rate: Rate, skill: Skill): { own: string; typical: string; unit: string } {
   const digits = Math.max(rate.own, rate.typical) < 0.0995 ? 1 : 0
   const percent = (n: number) => n.toLocaleString(locale(), { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits })
-  const unit = rate.per === 'chance' ? (CHANCES[skill]?.() ?? t('der Gelegenheiten', 'of the chances')) : t('der Partien', 'of the games')
+  const unit = rate.per === 'chance' ? (CHANCES[skill]?.() ?? t('der Gelegenheiten mit Fehler', 'of the chances with a mistake')) : t('der Partien mit so einem Fehler', 'of the games with such a mistake')
   return { own: percent(rate.own), typical: percent(rate.typical), unit }
 }

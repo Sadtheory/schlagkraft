@@ -18,8 +18,8 @@ describe('expected', () => {
 describe('shownRate', () => {
   it('gives percentages, with one decimal for small numbers', () => {
     const plain = (...args: Parameters<typeof shownRate>) => Object.values(shownRate(...args)).map((v) => v.replace(/\s/g, ' '))
-    expect(plain({ own: 0.18, typical: 0.1, per: 'game' }, 'hungPiece')).toEqual(['18 %', '10 %', 'der Partien'])
-    expect(plain({ own: 0.019, typical: 0.034, per: 'game' }, 'midMate')).toEqual(['1,9 %', '3,4 %', 'der Partien'])
-    expect(plain({ own: 0.1, typical: 0.06, per: 'chance' }, 'rookTrade')).toEqual(['10 %', '6 %', 'der Turmtausche'])
+    expect(plain({ own: 0.18, typical: 0.1, per: 'game' }, 'hungPiece')).toEqual(['18 %', '10 %', 'der Partien mit so einem Fehler'])
+    expect(plain({ own: 0.019, typical: 0.034, per: 'game' }, 'midMate')).toEqual(['1,9 %', '3,4 %', 'der Partien mit so einem Fehler'])
+    expect(plain({ own: 0.1, typical: 0.06, per: 'chance' }, 'rookTrade')).toEqual(['10 %', '6 %', 'der Turmtausche falsch'])
   })
 })

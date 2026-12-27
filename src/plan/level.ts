@@ -7,7 +7,9 @@ import type { Topic } from './material'
 
 /** Points of the next level above the own rating, on Lichess */
 export const STEP = 200
-const MAX_LEVERS = 3
+const MAX_TOPICS = 3
+/** Two kinds of the same topic are practised together, more would hide the other topics */
+const MAX_PER_TOPIC = 2
 
 /** Every mistake of a game is in at most one of these, so their numbers can be compared */
 const PARTS: Partial<Record<Skill, Topic>> = {
@@ -32,6 +34,7 @@ export interface Lever {
  * Where the player makes more mistakes than players of the next level. What happens often counts more, but only by
  * the root: otherwise the opening would be first for almost everybody. Tested with 83 players, this order
  * names a slightly larger gap in later games, and more often one that belongs to the player.
+ * They come topic by topic, because one topic has the same advice and the same books.
  * Whoever is better than them everywhere still gets the most frequent mistake.
  */
 export function leversOf(profile: Pick<Profile, 'games' | 'rating' | 'skills'> | null): Lever[] {
@@ -43,6 +46,8 @@ export function leversOf(profile: Pick<Profile, 'games' | 'rating' | 'skills'> |
     return [{ skill, topic, own: typical * likely!, next: typical * changeOver(skill, profile.rating!, STEP), typical }]
   })
   const gap = (l: Lever) => (l.own - l.next) / Math.sqrt(l.typical)
-  const behind = levers.filter((l) => gap(l) > 0).sort((a, b) => gap(b) - gap(a)).slice(0, MAX_LEVERS)
+  const sorted = levers.filter((l) => gap(l) > 0).sort((a, b) => gap(b) - gap(a))
+  const topics = [...new Set(sorted.map((l) => l.topic))].slice(0, MAX_TOPICS)
+  const behind = topics.flatMap((topic) => sorted.filter((l) => l.topic === topic).slice(0, MAX_PER_TOPIC))
   return behind.length ? behind : levers.sort((a, b) => b.own - a.own).slice(0, 1)
 }

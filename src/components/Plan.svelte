@@ -16,7 +16,7 @@
   import { HABITS, THEMES } from './advice'
   import Progress from './Progress.svelte'
   import OwnBooks from './OwnBooks.svelte'
-  import { bookTitle, KIND_NAMES, nameAs, openingName, SKILL_NAMES, topicName } from './names'
+  import { bookTitle, KIND_NAMES, abilityName, mistakeName, openingName, SKILL_NAMES, topicName } from './names'
   import { expected } from './rates'
 
   const MAX_HOURS = 40
@@ -111,11 +111,11 @@
   }
 
   function reason(f: Focus): string {
-    if (plan.aim === 'level') return f.because.map((skill) => SKILL_NAMES[skill]()).join(' · ')
+    if (plan.aim === 'level') return f.because.map((skill) => abilityName(skill)).join(' · ')
     const parts = f.because.map((skill) => {
       // Right after a reload the week is there before the evaluation
       const result = profile.current?.skills.find((s) => s.skill === skill)
-      return result && result.likely !== null ? `${nameAs(skill, 'weakness')}, ${expected(result)}` : nameAs(skill, 'weakness')
+      return result && result.likely !== null ? `${mistakeName(skill)}, ${expected(result)}` : mistakeName(skill)
     })
     return parts.join(' · ')
   }
@@ -193,7 +193,7 @@
       {#each plan.focuses as f (f.theme)}<li><strong>{THEMES[f.theme]()}</strong> <span class="note">{reason(f)}</span></li>{/each}
       {#each plan.phases as p (p)}<li><strong>{SKILL_NAMES[p]()}</strong> <span class="note">{t('bekommt mehr Zeit im Plan', 'gets more time in the plan')}</span></li>{/each}
       {#each plan.openings as o (openingName(o))}<li><strong>{openingName(o)}</strong> <span class="note">{t('in Zugkraft zuerst wiederholen', 'repeat first in Zugkraft')}</span></li>{/each}
-      {#each plan.habits as h (h)}<li><strong>{plan.aim === 'level' ? SKILL_NAMES[h]() : nameAs(h, 'weakness')}</strong> <span class="note">{HABITS[h]!()}</span></li>{/each}
+      {#each plan.habits as h (h)}<li><strong>{plan.aim === 'level' ? abilityName(h) : mistakeName(h)}</strong> <span class="note">{HABITS[h]!()}</span></li>{/each}
     </ul>
   {:else if pending}
     <p class="note">{t('Deine Partien werden noch ausgewertet. Danach passt sich der Plan an.', 'Your games are still being evaluated. The plan adapts afterwards.')}</p>

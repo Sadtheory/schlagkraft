@@ -6,6 +6,7 @@ import { MATERIAL, type Topic } from '../plan/material'
 import { language, t } from '../state/i18n.svelte'
 import { localName } from './opening-names'
 
+/** Names of phases and of mistakes */
 export const SKILL_NAMES: Record<Skill, () => string> = {
   missedMate: () => t('Matt übersehen', 'Missed mates'),
   missedCapture: () => t('Materialgewinn übersehen', 'Missed captures'),
@@ -72,59 +73,76 @@ export const SKILL_NAMES: Record<Skill, () => string> = {
   queenRookEndgame: () => t('Dame und Turm', 'Queen and rook endgames'),
   queenMinorEndgame: () => t('Dame und Leichtfigur', 'Queen and minor piece endgames'),
   timeTrouble: () => t('Fehler in Zeitnot', 'Mistakes in time trouble'),
-  hasty: () => t('Zu schnelle Fehler', 'Hasty mistakes'),
-  wastedWin: () => t('Gewonnene Partie nicht gewonnen', 'Won games not won'),
+  hasty: () => t('Fehler durch zu schnelles Ziehen', 'Mistakes by moving too fast'),
+  wastedWin: () => t('Gewinnstellung vergeben', 'Won positions wasted'),
   savedGame: () => t('Verlorene Partie gerettet', 'Lost games saved'),
 }
 
-/** Most names describe a mistake. In a list of strengths they would read the wrong way round. */
-const AS_STRENGTH: Partial<Record<Skill, () => string>> = {
-  missedMate: () => t('Matt selten übersehen', 'Few missed mates'),
-  missedCapture: () => t('Materialgewinn selten übersehen', 'Few missed captures'),
-  missedFork: () => t('Gabeln selten übersehen', 'Few missed forks'),
-  allowedMate: () => t('Matt selten zugelassen', 'Few allowed mates'),
-  hungPiece: () => t('Figuren selten eingestellt', 'Few hung pieces'),
-  allowedFork: () => t('Gabeln selten zugelassen', 'Few allowed forks'),
-  development: () => t('Gute Entwicklung', 'Good development'),
-  kingInCentre: () => t('Wenig Fehler mit König in der Mitte', 'Few mistakes with the king in the centre'),
-  centrePawns: () => t('Wenig Fehler mit Zentrumsbauern', 'Few centre pawn mistakes'),
-  flankPawns: () => t('Wenig Fehler mit Flügelbauern', 'Few flank pawn mistakes'),
-  inBook: () => t('Sicher in der Theorie', 'Solid in opening theory'),
-  afterBook: () => t('Sicher direkt nach der Theorie', 'Solid right after theory'),
-  tacticalMistake: () => t('Wenig taktische Fehler', 'Few tactical mistakes'),
-  positionalMistake: () => t('Wenig Positionsfehler', 'Few positional mistakes'),
-  badTrade: () => t('Selten falscher Abtausch', 'Few bad trades'),
-  midMissed: () => t('Eigene Chancen selten übersehen', 'Few own chances missed'),
-  midAllowed: () => t('Antworten des Gegners selten übersehen', 'Few answers of the opponent missed'),
-  bishopForKnight: () => t('Läufer gegen Springer gut getauscht', 'Good trades of bishop for knight'),
-  knightForBishop: () => t('Springer gegen Läufer gut getauscht', 'Good trades of knight for bishop'),
-  minorTrade: () => t('Gleiche Leichtfiguren gut getauscht', 'Good trades of the same minor pieces'),
-  rookTrade: () => t('Türme gut getauscht', 'Good rook trades'),
-  queenTrade: () => t('Damen gut getauscht', 'Good queen trades'),
-  badPawnMove: () => t('Wenig falsche Bauernzüge', 'Few bad pawn moves'),
-  missedLever: () => t('Bauernhebel selten verpasst', 'Few missed pawn levers'),
-  badLever: () => t('Selten falscher Bauernhebel', 'Few wrong pawn levers'),
-  missedPawnPush: () => t('Bauernvorstöße selten verpasst', 'Few missed pawn advances'),
-  missedFile: () => t('Offene Linien selten verpasst', 'Few missed open files'),
-  missedOutpost: () => t('Vorposten selten verpasst', 'Few missed outposts'),
-  missedTrade: () => t('Guten Abtausch selten verpasst', 'Few missed good trades'),
-  weakenedPawns: () => t('Bauernstruktur selten geschwächt', 'Pawn structure rarely weakened'),
-  weakenedKing: () => t('Königsstellung selten geschwächt', 'King position rarely weakened'),
-  timeTrouble: () => t('Wenig Fehler in Zeitnot', 'Few mistakes in time trouble'),
-  hasty: () => t('Wenig zu schnelle Fehler', 'Few hasty mistakes'),
-  wastedWin: () => t('Gewonnene Partien sicher gewonnen', 'Won games safely won'),
-  savedGame: () => t('Verlorene Partien oft gerettet', 'Lost games often saved'),
+/** What a player can do. Strengths and weaknesses are named like this, because the name of a mistake would read the wrong way round next to "strength". */
+const ABILITIES: Partial<Record<Skill, () => string>> = {
+  missedMate: () => t('Matt finden', 'Finding mates'),
+  missedCapture: () => t('Material gewinnen', 'Winning material'),
+  missedFork: () => t('Gabeln finden', 'Finding forks'),
+  allowedMate: () => t('Matt verhindern', 'Preventing mates'),
+  hungPiece: () => t('Figuren sichern', 'Keeping pieces safe'),
+  allowedFork: () => t('Gabeln verhindern', 'Preventing forks'),
+  development: () => t('Figuren entwickeln', 'Developing pieces'),
+  kingInCentre: () => t('Spiel mit König in der Mitte', 'Play with the king in the centre'),
+  centrePawns: () => t('Zentrumsbauern richtig ziehen', 'Moving centre pawns well'),
+  flankPawns: () => t('Flügelbauern richtig ziehen', 'Moving flank pawns well'),
+  inBook: () => t('Eröffnungstheorie', 'Opening theory'),
+  afterBook: () => t('Spiel direkt nach der Theorie', 'Play right after theory'),
+  attack: () => t('König angreifen', 'Attacking the king'),
+  defence: () => t('König verteidigen', 'Defending the king'),
+  tacticalMistake: () => t('Taktik im Mittelspiel', 'Tactics in the middlegame'),
+  positionalMistake: () => t('Positionsspiel', 'Positional play'),
+  badTrade: () => t('Richtig abtauschen', 'Trading well'),
+  badPawnMove: () => t('Bauern richtig ziehen', 'Moving pawns well'),
+  midFork: () => t('Gabeln', 'Forks'),
+  midRecapture: () => t('Richtig schlagen', 'Capturing the right way'),
+  midCheck: () => t('Starke Schachs', 'Strong checks'),
+  midCapture: () => t('Andere Schlagzüge', 'Other captures'),
+  midPawnLost: () => t('Bauern sichern', 'Keeping pawns safe'),
+  midPawnMissed: () => t('Bauern gewinnen', 'Winning pawns'),
+  midTradeAllowed: () => t('Gute Tausche des Gegners verhindern', 'Preventing good trades'),
+  midTradeMissed: () => t('Gute Tausche finden', 'Finding good trades'),
+  midPawnTrade: () => t('Bauern tauschen', 'Trading pawns'),
+  midDefender: () => t('Verteidiger beseitigen', 'Removing defenders'),
+  midMissed: () => t('Eigene Chancen sehen', 'Seeing own chances'),
+  midAllowed: () => t('Antworten des Gegners sehen', 'Seeing answers of the opponent'),
+  bishopForKnight: () => t('Läufer gegen Springer tauschen', 'Trading bishop for knight'),
+  knightForBishop: () => t('Springer gegen Läufer tauschen', 'Trading knight for bishop'),
+  minorTrade: () => t('Gleiche Leichtfiguren tauschen', 'Trading the same minor pieces'),
+  rookTrade: () => t('Türme tauschen', 'Trading rooks'),
+  queenTrade: () => t('Damen tauschen', 'Trading queens'),
+  missedLever: () => t('Bauernhebel finden', 'Finding pawn levers'),
+  badLever: () => t('Bauernhebel richtig einsetzen', 'Using pawn levers well'),
+  missedPawnPush: () => t('Bauern vorstoßen', 'Advancing pawns'),
+  missedFile: () => t('Offene Linien nutzen', 'Using open files'),
+  missedOutpost: () => t('Vorposten nutzen', 'Using outposts'),
+  missedTrade: () => t('Guten Abtausch finden', 'Finding good exchanges'),
+  weakenedPawns: () => t('Bauernstruktur bewahren', 'Keeping the pawn structure'),
+  weakenedKing: () => t('Königsstellung schützen', 'Protecting the king position'),
+  timeTrouble: () => t('Umgang mit Zeitnot', 'Handling time trouble'),
+  hasty: () => t('Zeit zum Nachdenken nehmen', 'Taking time to think'),
+  wastedWin: () => t('Gewinnstellungen verwerten', 'Converting won positions'),
+  savedGame: () => t('Verluststellungen retten', 'Saving lost positions'),
 }
 
-/** The name for a list of strengths or of weaknesses */
-export function nameAs(skill: Skill, verdict: 'strength' | 'weakness'): string {
+/** The neutral name of an area, for verdicts. Without one of its own the name of the phase or motif is neutral already. */
+export const abilityName = (skill: Skill) => (ABILITIES[skill] ?? SKILL_NAMES[skill])()
+
+/** The same for lists, where the area above it is not visible */
+export const abilityInList = (skill: Skill) => (([...THEMES, ...CAPTURES] as Skill[]).includes(skill) ? `${abilityName('tacticalMistake')} (${abilityName(skill)})` : abilityName(skill))
+
+/** What goes wrong, for places that count or practise mistakes */
+export function mistakeName(skill: Skill): string {
   if (([...THEMES, ...CAPTURES] as Skill[]).includes(skill)) {
     const theme = SKILL_NAMES[skill]()
-    return verdict === 'strength' ? t(`Wenig taktische Fehler im Mittelspiel (${theme})`, `Few tactical mistakes in the middlegame (${theme})`) : t(`Taktische Fehler im Mittelspiel (${theme})`, `Tactical mistakes in the middlegame (${theme})`)
+    return t(`Taktische Fehler im Mittelspiel (${theme})`, `Tactical mistakes in the middlegame (${theme})`)
   }
-  if (verdict === 'strength') return (AS_STRENGTH[skill] ?? SKILL_NAMES[skill])()
-  // The only skill where more is better
   if ((TRADES as readonly Skill[]).includes(skill)) return `${SKILL_NAMES.badTrade()} (${SKILL_NAMES[skill]().replace(/ getauscht| traded/, '')})`
+  // The only skill where more is better
   return skill === 'savedGame' ? t('Verlorene Partien selten gerettet', 'Lost games rarely saved') : SKILL_NAMES[skill]()
 }
 

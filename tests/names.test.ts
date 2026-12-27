@@ -1,24 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { SKILLS } from '../src/analysis/skills'
-import { nameAs, openingName } from '../src/components/names'
+import { abilityInList, abilityName, mistakeName, openingName } from '../src/components/names'
+import { counted } from '../src/components/rates'
 import { GERMAN } from '../src/components/opening-names'
 import openings from '../src/analysis/openings.json'
 import { CHOICES } from '../src/analysis/style'
 import { language } from '../src/state/i18n.svelte'
 
-describe('nameAs', () => {
-  it('never lists a bare mistake as a strength', () => {
-    for (const s of SKILLS) {
-      // Names with a mistake in them need a word that turns them round
-      const name = nameAs(s, 'strength')
-      if (/Fehler|falsch|übersehen|verpasst|zugelassen|eingestellt|geschwächt|vernachlässigt/i.test(name)) expect(name).toMatch(/wenig|selten/i)
+describe('names of skills', () => {
+  const MISTAKE = /fehler|falsch|übersehen|verpasst|zugelassen|eingestellt|geschwächt|vernachlässigt|vergeben|nicht|mistake|missed|wrong|bad |hung|allowed|wasted|weakened|neglected/i
+
+  it('names an ability wherever a strength can stand next to it, in both languages', () => {
+    const before = language.current
+    for (const chosen of ['de', 'en'] as const) {
+      language.current = chosen
+      for (const s of SKILLS) for (const name of [abilityName(s), abilityInList(s)]) expect(name, s).not.toMatch(MISTAKE)
+      // The same name twice would leave it open which one is meant
+      const names = SKILLS.map(abilityInList)
+      expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
     }
+    language.current = before
   })
 
-  it('turns saved games round for weaknesses', () => {
-    expect(nameAs('savedGame', 'weakness')).toBe('Verlorene Partien selten gerettet')
-    expect(nameAs('badTrade', 'weakness')).toBe('Falscher Abtausch')
-    expect(nameAs('bishopForKnight', 'weakness')).toBe('Falscher Abtausch (Läufer gegen Springer)')
+  it('names the mistake where mistakes are counted', () => {
+    expect(mistakeName('savedGame')).toBe('Verlorene Partien selten gerettet')
+    expect(mistakeName('wastedWin')).toBe('Gewinnstellung vergeben')
+    expect(mistakeName('bishopForKnight')).toBe('Falscher Abtausch (Läufer gegen Springer)')
+    expect([counted('hasty', 9), counted('wastedWin', 1), counted('savedGame', 2)]).toEqual(['9 Fehler', '1 vergebener Gewinn', '2 gerettete Partien'])
   })
 })
 

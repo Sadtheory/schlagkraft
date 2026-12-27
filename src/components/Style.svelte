@@ -8,7 +8,7 @@
   import { training } from '../state/training.svelte'
   import { countsOf } from '../training/puzzles'
   import { puzzlesAbout, topicOf } from '../training/topics'
-  import { nameAs } from './names'
+  import { mistakeName } from './names'
   import { localName } from './opening-names'
 
   const TYPES: Record<PlayerType, { name: () => string; text: () => string }> = {
@@ -205,7 +205,7 @@
 
       {#if weak}
         <h3>{t('Daran solltest du arbeiten', 'What to work on')}</h3>
-        <p><strong>{nameAs(weak.skill, 'weakness')}</strong>: {t(`vermutlich ${percent(weak.likely - 1)} öfter als bei Gleichstarken.`, `probably ${percent(weak.likely - 1)} more often than players of your rating.`)}
+        <p><strong>{mistakeName(weak.skill)}</strong>: {t(`vermutlich ${percent(weak.likely - 1)} öfter als bei Gleichstarken.`, `probably ${percent(weak.likely - 1)} more often than players of your rating.`)}
           {#if weak.practice}{t(`Von deinen Eröffnungen passiert es am häufigsten in: ${localName(weak.practice.name)}, ${weak.practice.cases}-mal in ${weak.practice.games} Partien.`, `Of your openings it happens most often in the ${localName(weak.practice.name)}, ${weak.practice.cases} times in ${weak.practice.games} games.`)}{/if}
         </p>
         <p>{t('Meide solche Stellungen nicht, sondern übe die Entscheidung.', 'Do not avoid such positions, practise the decision.')}</p>
