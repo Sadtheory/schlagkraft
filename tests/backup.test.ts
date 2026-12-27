@@ -41,6 +41,14 @@ describe('backup', () => {
     expect(backup.progress).toEqual([progress])
   })
 
+  it('takes a list of books only if all of it makes sense', () => {
+    const book = { title: 'A', topic: 'tactics', page: 3, pages: 10, planned: true }
+    const books = (list: unknown) => readBackup(written({ settings: { books: list } }))!.settings.books
+    expect(books([book])).toEqual([book])
+    for (const wrong of [{ page: 11 }, { page: -1 }, { page: 1.5 }, { pages: 0 }, { topic: 'x' }, { title: ' ' }, { planned: 1 }]) expect(books([{ ...book, ...wrong }])).toBeUndefined()
+    expect(books('x')).toBeUndefined()
+  })
+
   it('keeps the later progress of each puzzle', () => {
     const known = new Map([['a', { id: 'a', box: 1, due: 50 }], ['b', { id: 'b', box: 1, due: 500 }], ['c', { id: 'c', box: 0, due: 0, dropped: true }]])
     const incoming = ['a', 'b', 'c', 'd'].map((id) => ({ id, box: 2, due: 100 }))

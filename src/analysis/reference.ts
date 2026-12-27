@@ -85,6 +85,31 @@ const FITS: Record<Skill, Fit> = {
   savedGame: { base: -1.556, slope: -0.075, classical: -0.262, blitz: 0.169, bullet: 0.205, dispersion: 0.76 },
 }
 
+/** By how much players of the same rating differ in each skill, computed by scripts/forecast.mjs */
+const SPREADS: Record<Skill | 'tactician' | 'strategist' | 'clock', number> = {
+  missedMate: 0.19, missedCapture: 0.25, missedFork: 0.23, allowedMate: 0.15, hungPiece: 0.30, allowedFork: 0.16, opening: 0.25, development: 0.49,
+  kingInCentre: 0.18, centrePawns: 0.26, flankPawns: 0.40, inBook: 0.62, afterBook: 0.33, middlegame: 0.10, attack: 0.10, defence: 0.14,
+  quiet: 0.10, transition: 0.15, tacticalMistake: 0.10, positionalMistake: 0.13, badTrade: 0.20, badPawnMove: 0.19, midMate: 0.10, midMaterial: 0.18,
+  midFork: 0.21, midPin: 0.20, midDiscovered: 0.23, midRecapture: 0.19, midCheck: 0.14, midCapture: 0.15, midPawnLost: 0.12, midPawnMissed: 0.18,
+  midTradeAllowed: 0.25, midTradeMissed: 0.18, midPawnTrade: 0.19, midDefender: 0.20, midSacrifice: 0.20, midCounter: 0.16, midMissed: 0.17, midAllowed: 0.10,
+  bishopForKnight: 0.16, knightForBishop: 0.16, minorTrade: 0.10, rookTrade: 0.18, queenTrade: 0.17, missedPlan: 0.11, missedLever: 0.27, badLever: 0.16,
+  missedPawnPush: 0.16, missedFile: 0.11, missedOutpost: 0.17, missedTrade: 0.25, weakenedPawns: 0.21, weakenedKing: 0.32, endgame: 0.16, pawnEndgame: 0.14,
+  rookEndgame: 0.10, rookMinorEndgame: 0.15, bishopEndgame: 0.19, knightEndgame: 0.17, bishopKnightEndgame: 0.17, queenEndgame: 0.16, queenRookEndgame: 0.16, queenMinorEndgame: 0.16,
+  timeTrouble: 0.62, hasty: 0.47, wastedWin: 0.23, savedGame: 0.22, tactician: 0.19, strategist: 0.11, clock: 0.35,
+}
+
+/**
+ * The most likely ratio, given how much players differ. An uncertain one is pulled towards 1, because
+ * a part of every measured difference is chance and does not come back in later games.
+ */
+export function likelyRatio(ratio: number, error: number, spread: number): number {
+  return 1 + (ratio - 1) * (spread ** 2 / (spread ** 2 + error ** 2))
+}
+
+export function likelyFor(skill: keyof typeof SPREADS, { ratio, error }: { ratio: number | null; error: number }): number | null {
+  return ratio === null ? null : likelyRatio(ratio, error, SPREADS[skill])
+}
+
 /** Variance of a count compared with its expected value */
 export function dispersionOf(skill: Skill): number {
   return Math.max(1, FITS[skill].dispersion)

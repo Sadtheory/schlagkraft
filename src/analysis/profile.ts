@@ -2,7 +2,7 @@
 
 import type { Game, Speed } from '../model/game'
 import { baseWeight, weighGames } from '../model/weights'
-import { afterRaise, beforeRaise, chanceOfAny, dispersionOf, expectedRate, median, oldRating, ownOffsets, toBoard, toLichess } from './reference'
+import { afterRaise, beforeRaise, chanceOfAny, dispersionOf, expectedRate, likelyFor, median, oldRating, ownOffsets, toBoard, toLichess } from './reference'
 import { openingResults, type OpeningBook, type OpeningResult } from './openings'
 import { areaOf, MORE_IS_BETTER, observe, parentOf, SKILLS, type Area, type Skill } from './skills'
 import { practiceFor, styleOf, type Practice, type StyleResult } from './style'
@@ -43,6 +43,8 @@ export interface Rate {
 }
 
 export interface SkillResult extends Comparison {
+  /** the ratio to expect in later games, closer to 1 than `ratio` because a part of that is chance */
+  likely: number | null
   /** null without any chance for it */
   rate: Rate | null
   skill: Skill
@@ -104,9 +106,9 @@ const MAX_ERROR = 0.45
 /** A difference has to be this large ... */
 const MIN_FACTOR = 1.25
 /** ... and this many standard errors away from chance. More than the usual two, because many skills are tested at once. */
-const MIN_SIGMA = 2.5
+export const MIN_SIGMA = 2.5
 /** The many small areas of a phase need even more certainty */
-const AREA_SIGMA = 3
+export const AREA_SIGMA = 3
 /** Points of the monthly curve may be less certain, they are only shown and not judged */
 const MAX_MONTH_ERROR = 0.7
 const RECENT_MONTHS = 3
@@ -258,6 +260,7 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
       skill,
       area: areaOf(skill),
       ...overall,
+      likely: likelyFor(skill, overall),
       rate: rateOf(rows, skill, overall.ratio),
       count: cases.length,
       chances: rows.reduce((n, { seen }) => n + seen[skill].exposure, 0),
@@ -278,7 +281,8 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
   if (style) {
     const areas = TYPES.map((type): AreaResult => {
       const result = compare(rows, AREAS[type])
-      return { type, ...result, verdict: verdictOf(result) }
+      const key = AREAS[type].length > 1 ? (type as 'tactician' | 'strategist' | 'clock') : AREAS[type][0]
+      return { type, ...result, likely: likelyFor(key, result), verdict: verdictOf(result) }
     })
     const weak = weakSpotOf(skills)
     // An endgame or the clock has little to do with the opening

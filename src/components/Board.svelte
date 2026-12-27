@@ -2,6 +2,7 @@
   import { Chess, type Square } from 'chess.js'
   import { boardOf } from '../analysis/subareas'
   import { t } from '../state/i18n.svelte'
+  import { SHAPES, SIZE } from './pieces'
 
   interface Props {
     fen: string
@@ -15,7 +16,6 @@
   }
   let { fen, flipped, played, better, label, onmove }: Props = $props()
 
-  const GLYPHS: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
   const PIECES: Record<string, () => string> = {
     k: () => t('König', 'king'), q: () => t('Dame', 'queen'), r: () => t('Turm', 'rook'), b: () => t('Läufer', 'bishop'), n: () => t('Springer', 'knight'), p: () => t('Bauer', 'pawn'),
   }
@@ -115,6 +115,12 @@
   })
 </script>
 
+{#snippet figure(piece: string, x: number, y: number)}
+  <g class="piece" transform="translate({x} {y}) scale({1 / SIZE})">
+    {#each SHAPES[piece] as shape (shape.d)}<path {...shape} />{/each}
+  </g>
+{/snippet}
+
 {#snippet drawing()}
   {#each squares as { x, y, name } (name)}
     <rect {x} {y} width="1" height="1" class={[(x + y) % 2 ? 'dark' : 'light', name === selected && 'selected']} />
@@ -122,11 +128,10 @@
     {#if onmove && x === 0}<text class="coordinate" x={x + 0.05} y={y + 0.22}>{name[1]}</text>{/if}
   {/each}
   {#each squares as { piece, x, y, name } (name)}
-    <!-- The last character asks for the plain glyph instead of an emoji -->
-    {#if piece && !(drag && name === selected)}<text x={x + 0.5} y={y + 0.82} class={['piece', piece < 'a' ? 'white' : 'black']}>{GLYPHS[piece.toLowerCase()]}&#xFE0E;</text>{/if}
+    {#if piece && !(drag && name === selected)}{@render figure(piece, x, y)}{/if}
     {#if targets.has(name)}<circle cx={x + 0.5} cy={y + 0.5} r={piece ? 0.45 : 0.15} class={piece ? 'capture' : 'target'} />{/if}
   {/each}
-  {#each arrows as a (a.kind)}<g class={a.kind}><path d={a.line} /><polygon points={a.head} /></g>{/each}
+  {#each arrows as a (a.kind)}<g class={['arrow', a.kind]}><path d={a.line} /><polygon points={a.head} /></g>{/each}
 {/snippet}
 
 {#if onmove}
@@ -139,14 +144,14 @@
     {#if cursor}<rect class="cursor" x={cursor.x + 0.04} y={cursor.y + 0.04} width="0.92" height="0.92" />{/if}
     {#if drag && selected}
       {#each squares.filter((s) => s.name === selected) as { piece } (piece)}
-        <text x={drag.x} y={drag.y + 0.32} class={['piece', piece! < 'a' ? 'white' : 'black']}>{GLYPHS[piece!.toLowerCase()]}&#xFE0E;</text>
+        {@render figure(piece!, drag.x - 0.5, drag.y - 0.5)}
       {/each}
     {/if}
   </svg>
   <span class="spoken" aria-live="polite">{spoken}</span>
   {#if promotion}
     <div class="row" role="group" aria-label={t('Umwandlung', 'Promotion')}>
-      {#each ['q', 'r', 'b', 'n'] as p (p)}<button type="button" onclick={() => promote(p)}>{GLYPHS[p]}&#xFE0E; {PIECES[p]()}</button>{/each}
+      {#each ['q', 'r', 'b', 'n'] as p (p)}<button type="button" onclick={() => promote(p)}><svg class="small" viewBox="0 0 1 1" aria-hidden="true">{@render figure(fen.split(' ')[1] === 'w' ? p.toUpperCase() : p, 0, 0)}</svg>{PIECES[p]()}</button>{/each}
     </div>
   {/if}
 {:else}
@@ -163,11 +168,10 @@
   .target { fill: #1d8a4b; opacity: 0.6; }
   .capture { fill: none; stroke: #1d8a4b; stroke-width: 0.08; opacity: 0.8; }
   .coordinate { font-size: 0.2px; fill: #1b2330; opacity: 0.75; }
-  .piece { font-size: 0.9px; text-anchor: middle; paint-order: stroke; stroke-width: 0.05px; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif; }
-  .white { fill: #fff; stroke: #1b2330; }
-  .black { fill: #1b2330; stroke: #1b2330; stroke-width: 0; }
-  g { opacity: 0.85; }
-  path { fill: none; stroke-width: 0.15; stroke-linecap: round; }
+  .piece { fill-rule: evenodd; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .small { display: inline-block; width: 1.8em; height: 1.8em; vertical-align: middle; margin-right: 0.3rem; background: #8a99ad; border-radius: 4px; }
+  .arrow { opacity: 0.85; }
+  .arrow path { fill: none; stroke-width: 0.15; stroke-linecap: round; }
   .played path { stroke: #c62f3b; }
   .played polygon { fill: #c62f3b; }
   .better path { stroke: #1d8a4b; }

@@ -142,6 +142,51 @@ test('makes a weekly plan for the weakness and remembers the time', async ({ pag
   await expect(plan.locator('.days > li')).toHaveCount(3)
 })
 
+test('builds the own books into the weekly plan', async ({ page }) => {
+  await page.route('https://lichess.org/**', (route) => route.fulfill({ body: games.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
+  await page.goto('/')
+  const card = page.getByRole('form', { name: 'Lichess' })
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+
+  const plan = page.getByRole('region', { name: 'Dein Wochenplan' })
+  await plan.getByRole('button', { name: 'Meine Literatur' }).click()
+  const form = plan.getByRole('form', { name: 'Buch hinzufügen' })
+  await form.getByRole('combobox', { name: 'Buch' }).selectOption('1001 Chess Exercises for Beginners')
+  await form.getByRole('button', { name: 'Hinzufügen' }).click()
+  await form.getByRole('combobox', { name: 'Buch' }).selectOption('Anderes Buch eintippen')
+  await form.getByLabel('Titel').fill('Mein altes Endspielbuch')
+  await form.getByLabel('Thema').selectOption('Endspiel')
+  await form.getByRole('button', { name: 'Hinzufügen' }).click()
+
+  const own = plan.getByRole('list', { name: 'Deine Bücher' })
+  await expect(own.getByRole('listitem')).toHaveCount(2)
+  const exercises = own.getByRole('listitem').filter({ hasText: '1001' })
+  await exercises.getByLabel('Seiten insgesamt').fill('300')
+  await exercises.getByLabel('Seiten insgesamt').blur()
+  await exercises.getByLabel('Ich bin auf Seite').fill('120')
+  await exercises.getByLabel('Ich bin auf Seite').blur()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+
+  const days = plan.locator('.days')
+  await plan.getByRole('button', { name: 'Plan', exact: true }).click()
+  await expect(days).toContainText(/Lies weiter in 1001 Chess Exercises for Beginners, ab Seite 120\.\s*Noch 180 Seiten/)
+  await expect(days).toContainText('Beginne mit Mein altes Endspielbuch')
+  // The weakness keeps its puzzles
+  await expect(days.getByRole('link', { name: 'Hängende Figur' }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Bücher und Kurse' })).toContainText('hast du')
+
+  await page.reload()
+  await expect(days).toContainText('ab Seite 120')
+  await plan.getByRole('button', { name: 'Meine Literatur (2)' }).click()
+  await exercises.getByLabel('Im Wochenplan').uncheck()
+  await own.getByRole('button', { name: 'Mein altes Endspielbuch entfernen' }).click()
+  await expect(own.getByRole('listitem')).toHaveCount(1)
+  await plan.getByRole('button', { name: 'Plan', exact: true }).click()
+  await expect(days).not.toContainText('1001 Chess')
+  await expect(days).not.toContainText('Endspielbuch')
+})
+
 test('shows over-the-board and online games side by side', async ({ page }) => {
   await page.route('https://lichess.org/**', (route) => route.fulfill({ body: games.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
   await page.goto('/')

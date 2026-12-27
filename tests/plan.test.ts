@@ -8,7 +8,7 @@ import { buildPlan, focusesOf } from '../src/plan/plan'
 
 const none = { ratio: null, error: Infinity }
 const skill = (name: Skill, ratio: number, verdict: Verdict = 'weakness'): SkillResult => ({
-  rate: null, skill: name, area: areaOf(name), ratio, error: 0.1, count: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
+  rate: null, skill: name, area: areaOf(name), ratio, likely: ratio, error: 0.1, count: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
 })
 const profile = (skills: SkillResult[], rating: number | null = 1500, openings: OpeningResult[] = []): Profile => ({ games: 50, unrated: 0, mistakes: 0, unnamed: 0, rating, board: null, skills, openings })
 const HOURS = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 20, 40]
@@ -16,7 +16,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 7]
 
 describe('focusesOf', () => {
   it('takes only weaknesses, the largest first, and joins those with the same theme', () => {
-    const found = focusesOf([skill('missedFork', 1.3), skill('hungPiece', 2), skill('allowedFork', 1.4), skill('missedMate', 0.5, 'strength'), skill('missedCapture', 1.1, 'typical')], 1500)
+    const found = focusesOf([skill('missedFork', 1.1), skill('hungPiece', 2), skill('allowedFork', 1.2), skill('missedMate', 0.5, 'strength'), skill('missedCapture', 1.1, 'typical')], 1500)
     expect(found).toEqual([
       { theme: 'hangingPiece', difficulty: 'easier', because: ['hungPiece'] },
       { theme: 'fork', difficulty: 'normal', because: ['allowedFork', 'missedFork'] },
@@ -198,6 +198,9 @@ describe('material', () => {
 
   it('starts with the weak topic, has books about trades only then, and lists no title twice', () => {
     expect([topicFor('knightForBishop'), topicFor('badTrade'), topicFor('badLever'), topicFor('hasty')]).toEqual(['trades', 'trades', 'strategy', null])
+    expect(topicFor('development')).toBe('openings')
+    // Openings only for beginners
+    expect(materialFor(1500, 'de').find((s) => s.topic === 'openings')?.best.title).toBe('Discovering Chess Openings')
     expect(materialFor(1750, 'de').map((s) => s.topic)).toEqual(['tactics', 'strategy', 'endgame'])
     expect(materialFor(1750, 'de', ['trades'])[0].topic).toBe('trades')
     const all = titles(1880, 'de', ['trades', 'strategy'])
@@ -222,9 +225,10 @@ describe('next level', () => {
     expect(leversOf(profile([typical('midMaterial', 10, 0.4), typical('opening', 20, 0.5)])).map((l) => l.skill)).toEqual(['opening'])
   })
 
-  it('trusts an uncertain number less', () => {
-    const own = (error: number) => leversOf(profile([{ ...typical('badTrade', 16, 1.6), error }]))[0].own
-    expect(own(0.05)).toBeGreaterThan(own(0.4))
+  it('uses the likely number, and puts what is special before what is only frequent', () => {
+    const own = (likely: number) => leversOf(profile([{ ...typical('badTrade', 16, 1.6), likely }]))[0].own
+    expect(own(1.2) / own(1.6)).toBeCloseTo(0.75)
+    expect(leversOf(profile([typical('opening', 60, 1), typical('midFork', 20, 1.5)])).map((l) => l.skill)).toEqual(['midFork', 'opening'])
   })
 
   it('counts groups and their parts only once, and stays silent without games', () => {

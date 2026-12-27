@@ -20,7 +20,8 @@
     <a href="{SOURCE}/issues" target="_blank" rel="noreferrer">{t('Fehler melden', 'Report a problem')}</a> ·
     <a href="{BASE}engine/README.md" target="_blank">Stockfish</a> ·
     <a href="{BASE}licenses.md" target="_blank">{t('Lizenzen', 'Licences')}</a> ·
-    <a href="{BASE}cbvault-license.txt" target="_blank">{t('ChessBase-Import', 'ChessBase import')}</a>
+    <a href="{BASE}cbvault-license.txt" target="_blank">{t('ChessBase-Import', 'ChessBase import')}</a> ·
+    {t('Figuren von', 'Pieces by')} <a href="https://en.wikipedia.org/wiki/User:Cburnett" target="_blank" rel="noreferrer">Colin M.L. Burnett</a> (GPL)
   </p>
   <p class="note">{t('Ein privates Projekt, das nicht zu Lichess, Chess.com oder ChessBase gehört.', 'A private project that does not belong to Lichess, Chess.com or ChessBase.')}</p>
 </footer>

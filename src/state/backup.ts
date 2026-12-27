@@ -2,12 +2,13 @@
 
 import { Chess } from '../analysis/chess'
 import { isGameLink, type Eval, type Game } from '../model/game'
+import { isOwnBook } from '../plan/reading'
 import { INTERVALS, type Progress } from '../training/puzzles'
 
 const APP = 'schlagkraft'
 const VERSION = 1
 /** The rest is about this device, or is asked again anyway */
-export const SETTINGS = ['user-lichess', 'user-chesscom', 'pgn-names', 'plan-hours', 'plan-days', 'own-rating'] as const
+export const SETTINGS = ['user-lichess', 'user-chesscom', 'pgn-names', 'plan-hours', 'plan-days', 'own-rating', 'books'] as const
 
 export interface Backup {
   games: Game[]
@@ -68,6 +69,7 @@ const VALID: Record<(typeof SETTINGS)[number], (v: unknown) => boolean> = {
   'plan-hours': (v) => isCount(v, 40),
   'plan-days': (v) => isCount(v, 7) && Number.isInteger(v),
   'own-rating': (v) => v === null || isCount(v, 3500),
+  books: (v) => Array.isArray(v) && v.every(isOwnBook),
 }
 
 /** Null if this is no backup. Entries that make no sense are left out. */

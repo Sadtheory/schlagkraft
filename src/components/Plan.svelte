@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Skill } from '../analysis/skills'
   import { buildPlan, type Activity, type EndgameTheme, type Focus, type Session } from '../plan/plan'
+  import { isFinished, type OwnBook } from '../plan/reading'
+  import { books } from '../state/books.svelte'
   import { locale, plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
@@ -10,14 +12,21 @@
   import { puzzlesAbout } from '../training/topics'
   import { readStored, writeStored } from '../state/stored'
   import { HABITS, THEMES } from './advice'
-  import { KIND_NAMES, nameAs, openingName, SKILL_NAMES, topicName } from './names'
-  import { compared } from './rates'
+  import OwnBooks from './OwnBooks.svelte'
+  import { bookTitle, KIND_NAMES, nameAs, openingName, SKILL_NAMES, topicName } from './names'
+  import { expected } from './rates'
 
   const MAX_HOURS = 40
   let hours = $state(readStored('plan-hours', 4))
   let days = $state(readStored('plan-days', 4))
 
-  const plan = $derived(buildPlan(hours, days, profile.current))
+  const plan = $derived(buildPlan(hours, days, profile.current, books.all))
+  let tab = $state<'plan' | 'books'>('plan')
+  /** Planned books for which the week is too short */
+  const waiting = $derived.by(() => {
+    const used = new Set(plan.days.flat().flatMap((s) => s.book?.title ?? []))
+    return books.all.filter((b) => b.planned && !isFinished(b) && !used.has(b.title))
+  })
   /** The first evaluation is still to come */
   const pending = $derived(!profile.current && library.games.some((g) => g.evals))
   const rating = $derived(profile.current?.rating ?? null)
@@ -50,6 +59,7 @@
     own: () => t('Deine Fehler', 'Your mistakes'),
     play: () => t('Lange Partie', 'Long game'),
     review: () => t('Eigene Partien', 'Own games'),
+    strategy: () => t('Strategie', 'Strategy'),
     endgame: () => t('Endspiel', 'Endgame'),
     openings: () => t('Eröffnung', 'Openings'),
   }
@@ -83,10 +93,16 @@
   function reason(f: Focus): string {
     if (plan.aim === 'level') return f.because.map((skill) => SKILL_NAMES[skill]()).join(' · ')
     const parts = f.because.map((skill) => {
-      const ratio = profile.current!.skills.find((s) => s.skill === skill)!.ratio!
-      return `${nameAs(skill, 'weakness')}, ${compared(ratio)}`
+      const result = profile.current!.skills.find((s) => s.skill === skill)!
+      return `${nameAs(skill, 'weakness')}, ${expected(result)}`
     })
     return parts.join(' · ')
+  }
+
+  function showBooks(event: MouseEvent) {
+    event.preventDefault()
+    tab = 'books'
+    document.getElementById('plan')?.scrollIntoView({ block: 'start' })
   }
 
   function practise(topic: Skill) {
@@ -108,8 +124,20 @@
   }
 </script>
 
+{#snippet reading(b: OwnBook)}
+  {b.page ? t('Lies weiter in', 'Go on with') : t('Beginne mit', 'Start with')} <a href="#plan" onclick={showBooks}>{bookTitle(b.title)}</a>{#if b.page}, {t('ab Seite', 'from page')} {b.page}{/if}.
+  {#if b.pages}<span class="note">{t(`Noch ${plural(b.pages - b.page, 'Seite', 'Seiten', '', '')}.`, `${plural(b.pages - b.page, '', '', 'page', 'pages')} left.`)}</span>{/if}
+{/snippet}
+
 <section aria-labelledby="plan">
   <h2 id="plan">{t('Dein Wochenplan', 'Your weekly plan')}</h2>
+  <div class="tabs" role="group" aria-label={t('Ansicht', 'View')}>
+    <button type="button" aria-pressed={tab === 'plan'} onclick={() => (tab = 'plan')}>{t('Plan', 'Plan')}</button>
+    <button type="button" aria-pressed={tab === 'books'} onclick={() => (tab = 'books')}>{t('Meine Literatur', 'My books')}{books.all.length ? ` (${books.all.length})` : ''}</button>
+  </div>
+  {#if tab === 'books'}
+  <OwnBooks />
+  {:else}
   <div class="inputs">
     <label>{t('Stunden pro Woche', 'Hours per week')} <input type="number" min="0.5" max={MAX_HOURS} step="0.5" value={hours} onchange={setHours} /></label>
     <label>
@@ -160,6 +188,7 @@
           {#each sessions as s (s.activity)}
             <li>
               <strong>{ACTIVITIES[s.activity]()}</strong> <span class="note">{time(s.minutes)}</span><br />
+              {#if s.book}{@render reading(s.book)}{#if s.focus || s.activity === 'endgame' || s.activity === 'openings'}<br />{t('Danach:', 'Then:')}{/if}{/if}
               {#if s.focus}
                 {t('Lichess-Aufgaben', 'Lichess puzzles')} <a href="https://lichess.org/training/{s.focus.theme}" target="_blank" rel="noreferrer">{THEMES[s.focus.theme]()}</a>, {t('Schwierigkeitsgrad', 'difficulty')} {t('„', '“')}{level(s.focus)}{t('“', '”')}.
               {:else if s.topic}
@@ -168,7 +197,7 @@
                   <button type="button" class="start" onclick={() => practise(s.topic!)}>{t('Runde starten', 'Start a round')}</button> <span class="note">{topics.get(s.topic)!.open.toLocaleString(locale())} {t('offen', 'open')}</span>
                 {:else}<span class="note">{t('Dazu ist heute nichts offen. Übe gemischt unter „Deine Fehler als Aufgaben“.', 'Nothing is open for this today. Practise mixed under “Your mistakes as puzzles”.')}</span>{/if}
               {:else if s.activity === 'endgame'}
-                {t('Lichess-Aufgaben', 'Lichess puzzles')} <a href="https://lichess.org/training/{plan.endgame}" target="_blank" rel="noreferrer">{ENDGAMES[plan.endgame]()}</a> {t('oder dein Endspielbuch.', 'or your endgame book.')}
+                {t('Lichess-Aufgaben', 'Lichess puzzles')} <a href="https://lichess.org/training/{plan.endgame}" target="_blank" rel="noreferrer">{ENDGAMES[plan.endgame]()}</a>.
               {:else if s.activity === 'openings'}
                 {t('Wiederhole dein Repertoire mit', 'Repeat your repertoire with')} <a href="https://github.com/Sadtheory/zugkraft" target="_blank" rel="noreferrer">Zugkraft</a>{#if plan.openings.length}, {t('zuerst', 'first')} {openingName(plan.openings[0])}{/if}.
               {:else}{text(s)}{/if}
@@ -180,6 +209,9 @@
   </ol>
 
   <p class="note">{t('Zusammen', 'In total')}: {totals.map(([a, minutes]) => `${ACTIVITIES[a]()} ${time(minutes)}`).join(' · ')}</p>
+  {#if waiting.length}
+    <p class="note">{t('Dafür reicht die Zeit in dieser Woche nicht:', 'There is not enough time this week for:')} {waiting.map((b) => bookTitle(b.title)).join(' · ')}. {t('Plane mehr Stunden ein oder nimm ein anderes Buch zum selben Thema aus dem Plan.', 'Plan more hours or take another book about the same topic out of the plan.')}</p>
+  {/if}
   {#if !plays}
     <p class="note">{t('Für eine lange Partie reicht die Zeit pro Tag nicht. Plane mindestens 30 Minuten an jedem Tag ein, dann kommt eine dazu.', 'There is not enough time per day for a long game. With at least 30 minutes on every day one is added.')}</p>
   {/if}
@@ -198,6 +230,12 @@
         'After two units on weaknesses comes a mixed one, because in a game nobody tells you which pattern is next. For large weaknesses you start with “Easier”. Once you solve nine out of ten puzzles there, switch to “Normal”.',
       )}
     </p>
+    <p>
+      {t(
+        'Deine Bücher kommen dort vor, wo ihr Thema passt. Ein Taktikbuch wechselt sich mit den Lichess-Aufgaben zu deinen Schwächen ab. Ein Strategiebuch bekommt 10 % der Zeit, je zur Hälfte von Partien und Taktik.',
+        'Your books appear where their topic fits. A tactics book takes turns with the Lichess puzzles for your weaknesses. A book about strategy gets 10% of the time, one half from games and one from tactics.',
+      )}
+    </p>
     {#if most}
       <p>
         {t(
@@ -207,6 +245,7 @@
       </p>
     {/if}
   </details>
+  {/if}
 </section>
 
 <style>
@@ -218,6 +257,8 @@
   .days .card { align-content: start; }
   .days ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.7rem; font-size: 0.9rem; }
   .days h3 { margin: 0; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+  .tabs button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
   .start { padding: 0.25rem 0.6rem; margin-top: 0.3rem; }
   a, summary { color: var(--accent); }
   summary { cursor: pointer; }

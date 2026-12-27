@@ -1,10 +1,12 @@
 <script lang="ts">
   import { afterRaise, beforeRaise } from '../analysis/reference'
   import { leversOf } from '../plan/level'
-  import { isIn, materialFor, topicFor, type Material, type Topic } from '../plan/material'
+  import { isIn, materialFor, topicFor, type Material } from '../plan/material'
   import { buildPlan } from '../plan/plan'
+  import { books } from '../state/books.svelte'
   import { language, t } from '../state/i18n.svelte'
   import { profile } from '../state/profile.svelte'
+  import { TOPIC_NAMES } from './names'
 
   const board = $derived(profile.current?.board ?? null)
   const rating = $derived(profile.ownRating ?? board?.rating ?? 1500)
@@ -20,12 +22,6 @@
   const first = (best: Material, others: Material[]) => (others[0] && !isIn(best, language.current) ? 1 : 0)
   const suggestions = $derived(materialFor(rating, language.current, [...weak, ...levers]).map((s) => ({ ...s, shown: first(s.best, s.others) })))
 
-  const TOPICS: Record<Topic, () => string> = {
-    tactics: () => t('Taktik', 'Tactics'),
-    endgame: () => t('Endspiel', 'Endgame'),
-    trades: () => t('Abtausch', 'Trades'),
-    strategy: () => t('Strategie', 'Strategy'),
-  }
   const LANGUAGES = { de: () => t('Deutsch', 'German'), en: () => t('Englisch', 'English') }
   const languagesOf = (m: Material) => (m.language === 'both' || m.translation ? t('Deutsch und Englisch', 'German and English') : LANGUAGES[m.language]())
 
@@ -38,7 +34,7 @@
 
 {#snippet title(m: Material)}
   {#if m.url}<a href={m.url} target="_blank" rel="noreferrer">{m.title}</a>{:else}<strong>{m.title}</strong>{/if}, {m.author}{#if m.published}, {m.published}{/if}
-  <span class="language">{languagesOf(m)}</span>
+  <span class="language">{languagesOf(m)}</span>{#if books.has(m.title)} <span class="fits">{t('hast du', 'you have it')}</span>{/if}
   {#if m.translation}<br /><span class="note">{m.language === 'en' ? t('Auf Deutsch', 'In German') : t('Auf Englisch', 'In English')}: {m.translation}</span>{/if}
   <br /><span class="note">
     {#if m.reviews}{t('Eingestuft nach', 'Level based on')}: {#each m.reviews as r, i (r.url)}{i ? ', ' : ''}<a href={r.url} target="_blank" rel="noreferrer">{r.by}</a>{/each}
@@ -66,10 +62,12 @@
     <p class="note">{t(`Die Bücher hier sind vor der DWZ-Anhebung vom Juni 2026 erschienen. Steht in einem Buch eine Wertung, entspricht deine heutige dort etwa ${printed}. Die Auswahl rechnet das schon um.`, `The books here were published before the German ratings were raised in June 2026. Where a book names a rating, yours of today equals about ${printed} there. The choice already takes this into account.`)}</p>
   {/if}
 
+  <p class="note">{t('Du hast schon Bücher? Trag sie im', 'You already have books? Enter them in the')} <a href="#plan">{t('Wochenplan', 'weekly plan')}</a> {t('unter „Meine Literatur“ ein.', 'under “My books”.')}</p>
+
   <div class="topics">
     {#each suggestions as { topic, best, others, shown } (topic)}
       <div class="card">
-        <h3>{TOPICS[topic]()}
+        <h3>{TOPIC_NAMES[topic]()}
           {#if weak.includes(topic)}<span class="fits">{t('passt zu deiner Schwäche', 'fits your weakness')}</span>{:else if levers.includes(topic)}<span class="fits">{t('für dein nächstes Level', 'for your next level')}</span>{/if}
         </h3>
         <p><span class="note">{t('Am besten geeignet', 'Most suitable')}</span><br />{@render title(best)}</p>

@@ -20,6 +20,8 @@ export const AREAS: Record<StrengthType, Skill[]> = {
 
 export interface AreaResult extends Comparison {
   type: StrengthType
+  /** as in `SkillResult` */
+  likely: number | null
   verdict: Verdict
 }
 
@@ -35,7 +37,7 @@ export function typeOf(areas: AreaResult[]): { type: PlayerType; second: PlayerT
 /** The proven weakness that costs the most additional mistakes, null without one. Its parts are not named instead of it. */
 export function weakSpotOf(skills: SkillResult[]): SkillResult | null {
   const weak = skills.filter((s) => s.verdict === 'weakness' && s.skill !== 'savedGame')
-  const extra = (s: SkillResult) => s.count * (1 - 1 / s.ratio!)
+  const extra = (s: SkillResult) => s.count * (1 - 1 / s.likely!)
   const whole = weak.filter((s) => !weak.some((w) => w.skill === parentOf(s.skill)))
   return whole.length ? whole.reduce((a, b) => (extra(b) > extra(a) ? b : a)) : null
 }

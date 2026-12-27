@@ -14,7 +14,7 @@
   import Board from './Board.svelte'
   import { linkTo, moveNumber, san } from './moves'
   import RatioChart from './RatioChart.svelte'
-  import { compared } from './rates'
+  import { compared, expected } from './rates'
   import { highlightsOf, treeOf } from './highlights'
 
   const RULES: Record<Skill, () => string> = {
@@ -166,7 +166,7 @@
   const suspects = $derived(
     (result?.skills ?? [])
       .filter((m) => m.verdict === 'unclear' && m.ratio! > 1 !== MORE_IS_BETTER.has(m.skill))
-      .sort((a, b) => Math.abs(Math.log(b.ratio! || 0.1)) - Math.abs(Math.log(a.ratio! || 0.1)))
+      .sort((a, b) => Math.abs(Math.log(b.likely!)) - Math.abs(Math.log(a.likely!)))
       .slice(0, 3)
       .map((m) => nameAs(m.skill, 'weakness')),
   )
@@ -192,7 +192,7 @@
       if (m.skill === 'timeTrouble' || m.skill === 'hasty') return t('Dafür fehlen Uhrzeiten. Lade ältere Online-Partien neu, dann kommen sie dazu.', 'The clock times are missing. Load older online games again to add them.')
       return t('Dazu gab es in deinen Partien noch keine Stellung.', 'Your games had no such position yet.')
     }
-    return `${compared(m.ratio!)} · ${plural(m.count, 'Fall', 'Fälle', 'case', 'cases')}`
+    return `${expected(m)} · ${plural(m.count, 'Fall', 'Fälle', 'case', 'cases')}`
   }
 
   function happened(m: SkillResult): string {
@@ -256,7 +256,7 @@
 {#snippet side(m: SkillResult)}
   <td class={m.verdict}>
     <span aria-hidden="true">{VERDICTS[m.verdict].icon}</span> {VERDICTS[m.verdict].text()}
-    {#if m.verdict !== 'unknown'}<br /><span class="note">{compared(m.ratio!)}</span>{/if}
+    {#if m.verdict !== 'unknown'}<br /><span class="note">{expected(m)}</span>{/if}
   </td>
 {/snippet}
 
@@ -318,8 +318,8 @@
       <h3>{t('Das Wichtigste zu jedem Thema', 'The most important of each topic')}</h3>
       <p class="note">
         {t(
-          'Hier steht, wo du deutlich abweichst, und zu jedem Thema mindestens das Auffälligste. „8 % der Partien“ heißt: In 8 von 100 Partien kommt es mindestens einmal vor. „Andere“ sind Spieler mit deiner Wertung und Bedenkzeit. Klapp eine Zeile auf, dann siehst du deine letzten Beispiele auf dem Brett.',
-          'This shows where you clearly differ, and for each topic at least the most striking result. “8% of the games” means that it happens at least once in 8 of 100 games. “Others” are players with your rating and time control. Open a row to see your latest examples on the board.',
+          'Hier steht, wo du deutlich abweichst, und zu jedem Thema mindestens das Auffälligste. „8 % der Partien“ heißt: In 8 von 100 Partien kommt es mindestens einmal vor. Die Balken zeigen deine bisherigen Partien. „Vermutlich 20 % öfter“ ist vorsichtiger: So groß bleibt der Abstand vermutlich, wenn man den Zufall abzieht. „Andere“ sind Spieler mit deiner Wertung und Bedenkzeit. Klapp eine Zeile auf, dann siehst du deine letzten Beispiele auf dem Brett.',
+          'This shows where you clearly differ, and for each topic at least the most striking result. “8% of the games” means that it happens at least once in 8 of 100 games. The bars show your games so far. “Probably 20% more often” is more careful: that is how large the difference probably stays without the part that is chance. “Others” are players with your rating and time control. Open a row to see your latest examples on the board.',
         )}
       </p>
       <div class="order" role="group" aria-label={t('Reihenfolge', 'Order')}>
@@ -400,8 +400,8 @@
         </p>
         <p>
           {t(
-            'Eine Stärke oder Schwäche steht nur da, wenn der Abstand mindestens ein Viertel beträgt und kaum Zufall sein kann. Für die Teilgebiete der Phasen ist die Hürde höher, weil es viele sind. Partien mit mehr Gewicht zählen mehr. Der Trend nimmt deine heutige Wertung als festen Maßstab, damit Fortschritt sichtbar bleibt.',
-            'A strength or weakness is only shown if the difference is at least a quarter and unlikely to be chance. The bar is higher for the areas of the phases, because there are many of them. Games with more weight count more. The trend uses your current rating as a fixed measure, so that progress stays visible.',
+            'Eine Stärke oder Schwäche steht nur da, wenn der Abstand mindestens ein Viertel beträgt und kaum Zufall sein kann. Für die Teilgebiete der Phasen ist die Hürde höher, weil es viele sind. Im Test mit 83 Spielern zeigten sich in späteren Partien 84 % der Schwächen und 93 % der Stärken wieder. Partien mit mehr Gewicht zählen mehr. Der Trend nimmt deine heutige Wertung als festen Maßstab, damit Fortschritt sichtbar bleibt.',
+            'A strength or weakness is only shown if the difference is at least a quarter and unlikely to be chance. The bar is higher for the areas of the phases, because there are many of them. In a test with 83 players 84% of the weaknesses and 93% of the strengths showed again in later games. Games with more weight count more. The trend uses your current rating as a fixed measure, so that progress stays visible.',
           )}
         </p>
       </details>

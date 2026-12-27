@@ -17,7 +17,7 @@
   const board = $derived(result?.board?.rating ?? null)
   const rounded = (n: number) => (Math.round(n / 50) * 50).toLocaleString('en', { useGrouping: false })
   const goal = $derived(board === null ? '' : rounded(afterRaise(beforeRaise(board) + STEP)))
-  const topics = $derived([...new Set(levers.flatMap((l) => l.topic ?? []))])
+  const topics = $derived([...new Set(levers.map((l) => l.topic))])
   const books = $derived(board === null ? [] : materialFor(board, language.current, topics))
 
   // One decimal is enough, but two equal numbers would look like no difference
@@ -75,7 +75,7 @@
         </li>
       {/each}
     </ol>
-    <p class="note">{t(`Verglichen wird mit den Fehlerraten von Spielern, die auf Lichess ${STEP} Punkte stärker sind. Am Brett ist der Abstand seit der DWZ-Anhebung 2026 kleiner. Das zeigt, wo sich Üben am meisten lohnt. Eine Garantie für Punkte ist es nicht.`, `The comparison uses the mistake rates of players who are ${STEP} points stronger on Lichess. Over the board the distance is smaller since the ratings were raised. It shows where practice pays off most. It is no guarantee for points.`)}</p>
+    <p class="note">{t(`Verglichen wird mit den Fehlerraten von Spielern, die auf Lichess ${STEP} Punkte stärker sind. Am Brett ist der Abstand seit der DWZ-Anhebung 2026 kleiner. Oben steht, was oft vorkommt und worin du besonders abweichst. Eine Garantie für Punkte ist es nicht.`, `The comparison uses the mistake rates of players who are ${STEP} points stronger on Lichess. Over the board the distance is smaller since the ratings were raised. What happens often and where you differ most comes first. It is no guarantee for points.`)}</p>
   {/if}
 </section>
 

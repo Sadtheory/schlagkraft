@@ -5,7 +5,7 @@ import { highlightsOf, treeOf } from '../src/components/highlights'
 
 const none = { ratio: null, error: Infinity }
 const skill = (name: Skill, verdict: Verdict, ratio: number | null = 1, error = 0.1): SkillResult => ({
-  rate: null, skill: name, area: areaOf(name), ratio, error, count: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
+  rate: null, skill: name, area: areaOf(name), ratio, likely: ratio, error, count: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
 })
 const names = (list: SkillResult[]) => list.map((s) => s.skill)
 

@@ -5,9 +5,11 @@ import type { Depth, Game } from '../src/model/game'
 import { AnalysisQueue, workerCount, type QueueSetup } from '../src/state/analysis.svelte'
 
 const DAY = 86_400_000
+// One time for all games, because a game that is a millisecond newer would come first
+const NOW = Date.now()
 const MOVES = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6']
 const game = (id: string, over: Partial<Game> = {}): Game => ({
-  id, source: 'lichess', playedAt: Date.now(), color: 'white', opponent: id, score: 1, speed: 'rapid', moves: MOVES, ...over,
+  id, source: 'lichess', playedAt: NOW, color: 'white', opponent: id, score: 1, speed: 'rapid', moves: MOVES, ...over,
 })
 
 /** A queue over a plain list. Engines answer at once, or when `gate` opens. */
@@ -58,7 +60,7 @@ describe('AnalysisQueue', () => {
     const { world, queue, finished } = setup([
       game('blitz', { speed: 'blitz' }),
       game('done', { evals: [] }),
-      game('old', { playedAt: Date.now() - 300 * DAY }),
+      game('old', { playedAt: NOW - 300 * DAY }),
       game('board', { source: 'otb' }),
       game('rapid'),
     ])

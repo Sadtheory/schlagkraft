@@ -134,6 +134,21 @@ A strength or weakness needs a difference of at least a quarter and 2.5 standard
 
 As a check, 1166 games of the reference players counted as those of one player give 0.8 to 1.1 for most skills. Only the rarest ones scatter more (0.6 to 1.7, none of them certain). In 48 games analysed both by Lichess and here, 63 of the 65 named mistakes of Lichess were named the same here, and 9 more were found only here.
 
+### Forecast
+
+A part of every measured difference is chance and does not come back. So the words next to the bars ("probably 20% more often than others"), the weekly plan and the next level use the difference to expect in later games (`likelyRatio`): the measured one, pulled towards "like everybody", the more so the fewer cases there are and the less players of the same rating differ in this skill (`SPREADS`). The bars, the monthly curve and the verdicts stay with what was measured.
+
+`node scripts/forecast.mjs games.ndjson` computes the spreads and checks the forecast: the older half of the games of each player has to predict the newer half. With 83 players from Lichess, rated about 770 to 2060, 9690 games:
+
+| Prediction | Error |
+|---|---|
+| Like everybody of this rating | 100% |
+| The difference as measured | 137% |
+| Pulled towards 1, the same spread for all skills | 88% |
+| Pulled towards 1, spread by skill (used) | 83% |
+
+Of the weaknesses found in the older half (92) 84% were on the same side in the newer half, of the strengths (44) 93%. Games dealt out at random still give 13 weaknesses and 3 strengths, so about one weakness in seven is chance. Stricter limits did not help: they lost more real weaknesses than false ones. Not tested: games over the board, and players outside these ratings. A small part of the games is also in the reference.
+
 ### What is shown at once
 
 The page has five topics: tactics, opening, middlegame, endgame, time and advantage. Each shows its proven strengths and weaknesses, or else the most significant single result (`src/components/highlights.ts`). All other areas are folded away, as are the import after the first visit, the list of games, further books and the scales on which the player is like others.
@@ -181,7 +196,7 @@ What an opening leads to comes from games of other players, only sound ones with
 
 ## Backup
 
-Games with their analysis, training progress and settings can be saved to a JSON file and loaded in another browser (`src/state/backup.ts`). Loading adds to what is there. Every entry is checked first, moves have to be legal and links have to lead to Lichess or Chess.com.
+Games with their analysis, training progress, own books and settings can be saved to a JSON file and loaded in another browser (`src/state/backup.ts`). Loading adds to what is there. Every entry is checked first, moves have to be legal and links have to lead to Lichess or Chess.com.
 
 Database and settings still carry the first name of the project, `schachplan`, because a new one would lose stored games.
 
@@ -207,19 +222,21 @@ The progress is stored in IndexedDB under the moves that lead to the position, s
 - The split is a rule of thumb: 35% long games, 25% tactics, 10% each for own mistakes as puzzles, own games, endgames and openings. Each weakness moves 5% from games to its own activity, at most 15% in total.
 - Games come first, the longest time control that fits into every day. Without 30 minutes per day there is none.
 - Tactics are spread over all days that have time left besides a game. Two units on weaknesses are followed by a mixed one.
-- Weaknesses choose the Lichess puzzle theme: mates `mateIn1` to `mateIn3` by rating, captures `hangingPiece`, forks `fork`, pins `pin`, discovered attacks `discoveredAttack`, defenders `capturingDefender`, sacrifices `sacrifice`, counterstrikes `intermezzo`. A weak motif replaces the group it belongs to. From 1.5 times the typical rate on, the plan starts with the level "Easier". Few saved games choose `defensiveMove`.
+- Weaknesses choose the Lichess puzzle theme: mates `mateIn1` to `mateIn3` by rating, captures `hangingPiece`, forks `fork`, pins `pin`, discovered attacks `discoveredAttack`, defenders `capturingDefender`, sacrifices `sacrifice`, counterstrikes `intermezzo`. A weak motif replaces the group it belongs to. If at least 1.3 times the typical rate is to be expected, the plan starts with the level "Easier". Few saved games choose `defensiveMove`.
 - `kingsideAttack` for the own attack, `defensiveMove` for defending the king.
 - Weak endgames choose the Lichess theme of their material, `endgame` if there is none, weak openings come first in Zugkraft. Time trouble, hasty mistakes, wasted wins, the middlegame and the areas of the opening get a habit to practise, at most three at once. The first one is the resolution for the long games.
 - Weaknesses without puzzles on Lichess, for example wrong trades, are practised with the own mistakes of that kind (`src/training/topics.ts`), at most two per week. The longest units go to them. In turn with them comes the most frequent mistake of the middlegame, whether or not others make it as often. Wrong trades are mixed with missed ones, because otherwise the answer would always be not to trade.
 - Without a proven weakness the plan works on the levers for the next level instead.
+- The own books (tab "My books", `src/plan/reading.ts`) appear where their topic fits, with the page to go on from. A tactics book takes turns with the Lichess puzzles for the weaknesses and replaces the mixed ones. A book about strategy or trades gets 10% of the time, half of it from games and half from tactics. Several books about one topic take turns, finished ones are left out.
 
 ### Next level
 
-`src/plan/level.ts` always names up to three levers, with or without a weakness. It compares the own mistakes per game with those of players 200 points stronger, for kinds of mistakes that do not overlap. The own number is pulled towards the typical one if it is uncertain. The largest gap comes first, each with an exercise and a book.
+`src/plan/level.ts` always names up to three levers, with or without a weakness. It compares the own mistakes per game with those of players 200 points stronger, for kinds of mistakes that do not overlap. The own number is the one to expect in later games. The gap counts by the root of how often the mistake is usual, because with the plain gap the opening came first for 52 of 83 players. Each lever comes with an exercise and a book.
 
 ### Books
 
 - For each topic the most suitable title comes first, whatever its language. Alternatives in the chosen language are next, the language is always shown. Trades are only a topic if they are a weakness or a lever.
+- For openings there is only a book about the principles, for beginners. Courses on single openings are left out on purpose.
 - The level is the current over-the-board rating: typed in, else the median of the latest ten rated tournament games, else 300 points below the Lichess rating, converted to the scale of today.
 
 Books and courses are kept by hand in `src/plan/material.ts`. Only add titles that were checked with a publisher, shop or library. Levels and order follow reviews and lists of coaches (`reviews`, with what they state in the comments). Without any the page says that the level is only an estimate.
@@ -236,4 +253,4 @@ npm run build    # type check and build
 
 `.github/workflows/publish.yml` runs all of this for every pull request. A state of `main` that passes is published on GitHub Pages.
 
-Licence: GPL-3.0-or-later. The ChessBase reader contains tables from cbvault, its MIT licence is in `public/cbvault-license.txt`.
+Licence: GPL-3.0-or-later. The ChessBase reader contains tables from cbvault, its MIT licence is in `public/cbvault-license.txt`. The pieces (`src/components/pieces.ts`) are the set by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett), GPL-2.0-or-later.

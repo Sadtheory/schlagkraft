@@ -1,5 +1,7 @@
 <script lang="ts">
   import { readBackup, SETTINGS, writeBackup } from '../state/backup'
+  import { books } from '../state/books.svelte'
+  import type { OwnBook } from '../plan/reading'
   import { plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
@@ -30,8 +32,9 @@
       message = { ok: false, text: () => t('Das ist keine Sicherung von Schlagkraft.', 'This is no backup of Schlagkraft.') }
       return
     }
-    for (const [key, value] of Object.entries(backup.settings)) if (key !== 'own-rating') writeStored(key, value)
+    for (const [key, value] of Object.entries(backup.settings)) if (key !== 'own-rating' && key !== 'books') writeStored(key, value)
     if (typeof backup.settings['own-rating'] === 'number') profile.setOwnRating(backup.settings['own-rating'])
+    if (backup.settings.books) books.add(backup.settings.books as OwnBook[])
     const puzzles = await training.restore(backup.progress)
     const { added, duplicates } = await library.add(backup.games)
     message = {
@@ -43,7 +46,7 @@
 
 <section class="card" aria-labelledby="backup">
   <h3 id="backup">{t('Sicherung', 'Backup')}</h3>
-  <p class="note">{t('Deine Daten liegen nur in diesem Browser. Mit der Datei nimmst du Partien, Analyse und Übungsstand auf ein anderes Gerät mit.', 'Your data is only in this browser. The file takes games, analysis and training progress to another device.')}</p>
+  <p class="note">{t('Deine Daten liegen nur in diesem Browser. Mit der Datei nimmst du Partien, Analyse, Übungsstand und Bücher auf ein anderes Gerät mit.', 'Your data is only in this browser. The file takes games, analysis, training progress and books to another device.')}</p>
   {#if library.games.length}<button type="button" onclick={save}>{t('Sicherung speichern', 'Save backup')}</button>{/if}
   <label class="button file">{t('Sicherung laden', 'Load backup')}<input type="file" accept=".json,application/json" onchange={load} /></label>
   {#if message}<p class={message.ok ? 'good' : 'bad'} role="status">{message.text()}</p>{/if}

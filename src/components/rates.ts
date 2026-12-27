@@ -14,6 +14,12 @@ export function compared(ratio: number): string {
   return ratio > 1 ? t(`${percent} % öfter als andere`, `${percent}% more often than others`) : t(`${percent} % seltener als andere`, `${percent}% less often than others`)
 }
 
+/** What to expect in later games. That something never happened so far is worth more than a guess. */
+export function expected({ ratio, likely }: { ratio: number | null; likely: number | null }): string {
+  // The bars next to it show what was measured, so the forecast has to be named as one
+  return ratio === 0 ? compared(0) : t(`vermutlich ${compared(likely!)}`, `probably ${compared(likely!)}`)
+}
+
 /** What the percentages refer to, for skills that are measured by their chances */
 const CHANCES: Partial<Record<Skill, () => string>> = {
   missedMate: () => t('der möglichen Matts', 'of the possible mates'),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildProfile, trendOf, verdictOf, type SkillResult } from '../src/analysis/profile'
-import { afterRaise, beforeRaise, expectedRate, oldRating, ownOffsets, toLichess } from '../src/analysis/reference'
+import { afterRaise, beforeRaise, expectedRate, likelyRatio, oldRating, ownOffsets, toLichess } from '../src/analysis/reference'
 import { SKILLS } from '../src/analysis/skills'
 import type { Game } from '../src/model/game'
 
@@ -92,6 +92,12 @@ describe('buildProfile', () => {
   it('finds a weakness and a strength', () => {
     expect(hung(many(200, 80))).toMatchObject({ verdict: 'weakness', count: 80, missingGames: 0 })
     expect(hung(many(200, 0))).toMatchObject({ verdict: 'strength', ratio: 0 })
+    // What can be expected later lies between the measured number and that of everybody
+    const often = hung(many(200, 80))
+    expect(often.likely).toBeGreaterThan(1)
+    expect(often.likely).toBeLessThan(often.ratio!)
+    expect(likelyRatio(2, 0.4, 0.2)).toBeCloseTo(1.2)
+    expect(likelyRatio(2, 0.1, 0.2)).toBeGreaterThan(likelyRatio(2, 0.4, 0.2))
   })
 
   it('gives the share of the games with at least one case, on the same side as the ratio', () => {

@@ -1,12 +1,13 @@
 // Books and courses, kept by hand. Every title was checked with a publisher, shop or library before it was added.
 // Levels and order follow reviews and lists of coaches, read in December 2026. Where they disagree the middle was taken.
 
-import { PLANS, type Skill } from '../analysis/skills'
+import { OPENING_AREAS, PLANS, type Skill } from '../analysis/skills'
 import { topicOf } from '../training/topics'
 import { beforeRaise } from '../analysis/reference'
 import type { Language } from '../state/i18n.svelte'
 
-export type Topic = 'tactics' | 'endgame' | 'trades' | 'strategy'
+/** openings: how to approach them in general, no single opening */
+export type Topic = 'tactics' | 'endgame' | 'trades' | 'strategy' | 'openings'
 
 export interface Material {
   title: string
@@ -85,13 +86,17 @@ export const MATERIAL: Material[] = [
   { title: 'Understanding Chess Exchanges', author: 'Amir Bagheri, Mohammad Reza Salehzadeh', published: 'Quality Chess 2024', kind: 'book', topics: ['trades'], language: 'en', from: 1600, to: 2500 },
   // Golden Chess: for intermediate and advanced players. No rating stated
   { title: 'Your Kingdom for My Horse: When to Exchange in Chess', author: 'Andrew Soltis', published: 'Batsford 2015', kind: 'book', topics: ['trades'], language: 'en', from: 1200, to: 2200 },
+
+  // Principles, not single openings, so only for beginners. Chessbook 900-1500, for 1500 a refresher. Marsh: juniors and club players, not for the experienced
+  { title: 'Discovering Chess Openings', author: 'John Emms', published: 'Everyman Chess', kind: 'book', topics: ['openings'], language: 'en', from: 800, to: 1400, reviews: [{ by: 'Chessbook', url: 'https://chessbook.wordpress.com/2007/09/17/discivering-chess-openings/' }, { by: 'Sean Marsh', url: 'https://marshtowers.blogspot.com/2006/09/discovering-chess-openings-by-gm-john.html' }] },
 ]
 
 const STRATEGY: ReadonlySet<Skill> = new Set<Skill>(['middlegame', 'quiet', 'transition', 'positionalMistake', 'badPawnMove', ...PLANS])
+const OPENINGS: ReadonlySet<Skill> = new Set<Skill>(['opening', ...OPENING_AREAS])
 
 /** What to read about a weakness, null if practice helps more than a book */
 export function topicFor(skill: Skill): Topic | null {
-  return topicOf(skill) === 'badTrade' ? 'trades' : STRATEGY.has(skill) ? 'strategy' : null
+  return topicOf(skill) === 'badTrade' ? 'trades' : STRATEGY.has(skill) ? 'strategy' : OPENINGS.has(skill) ? 'openings' : null
 }
 
 export const isIn = (m: Material, language: Language) => m.language === 'both' || m.language === language || m.translation !== undefined
@@ -108,7 +113,7 @@ export interface Suggestion {
 export function materialFor(rating: number, language: Language, first: Topic[] = []): Suggestion[] {
   const level = beforeRaise(rating)
   const fitting = MATERIAL.filter((m) => level >= m.from && level < m.to)
-  const topics = [...new Set<Topic>([...first, 'tactics', 'strategy', 'endgame'])]
+  const topics = [...new Set<Topic>([...first, 'tactics', 'strategy', 'endgame', 'openings'])]
   // Every topic gets its best title before the others become alternatives somewhere
   const used = new Set<Material>()
   const best = new Map<Topic, Material>()

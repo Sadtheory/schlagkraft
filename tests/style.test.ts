@@ -44,7 +44,7 @@ describe('deviation', () => {
 })
 
 describe('typeOf', () => {
-  const area = (type: StrengthType, ratio: number, error = 0.05, verdict: AreaResult['verdict'] = 'strength'): AreaResult => ({ type, ratio, error, verdict })
+  const area = (type: StrengthType, ratio: number, error = 0.05, verdict: AreaResult['verdict'] = 'strength'): AreaResult => ({ type, ratio, likely: ratio, error, verdict })
 
   it('names the two best strengths, a certain one before an uncertain one', () => {
     expect(typeOf([area('opener', 0.75), area('finisher', 0.65, 0.12), area('tactician', 0.7)])).toEqual({ type: 'tactician', second: 'finisher' })
@@ -57,7 +57,7 @@ describe('typeOf', () => {
 })
 
 describe('weakSpotOf', () => {
-  const skill = (name: string, ratio: number, count: number, verdict = 'weakness') => ({ skill: name, ratio, count, verdict }) as SkillResult
+  const skill = (name: string, ratio: number, count: number, verdict = 'weakness') => ({ skill: name, ratio, likely: ratio, count, verdict }) as SkillResult
 
   it('takes the weakness with the most additional mistakes, and the whole instead of a part', () => {
     expect(weakSpotOf([skill('hasty', 2, 10), skill('badTrade', 1.7, 100), skill('knightForBishop', 9, 200), skill('hungPiece', 3, 900, 'unclear')])!.skill).toBe('badTrade')

@@ -2,7 +2,8 @@ import { CAPTURES, THEMES, type Skill } from '../analysis/skills'
 import type { OpeningResult } from '../analysis/openings'
 import { TRADES } from '../analysis/subareas'
 import type { MistakeKind } from '../analysis/tactics'
-import { t } from '../state/i18n.svelte'
+import { MATERIAL, type Topic } from '../plan/material'
+import { language, t } from '../state/i18n.svelte'
 import { localName } from './opening-names'
 
 export const SKILL_NAMES: Record<Skill, () => string> = {
@@ -140,3 +141,17 @@ export const openingName = (o: Pick<OpeningResult, 'name' | 'color'>) => `${loca
 
 /** For rounds of puzzles from own mistakes */
 export const topicName = (topic: Skill) => (topic === 'badTrade' ? t('Abtauschen oder nicht?', 'To trade or not to trade?') : SKILL_NAMES[topic]())
+
+export const TOPIC_NAMES: Record<Topic, () => string> = {
+  tactics: () => t('Taktik', 'Tactics'),
+  endgame: () => t('Endspiel', 'Endgame'),
+  trades: () => t('Abtausch', 'Trades'),
+  strategy: () => t('Strategie', 'Strategy'),
+  openings: () => t('Eröffnung', 'Openings'),
+}
+
+/** The title in the chosen language if the book is known and translated */
+export function bookTitle(title: string): string {
+  const known = MATERIAL.find((m) => m.title === title)
+  return known?.translation && known.language !== language.current ? known.translation : title
+}

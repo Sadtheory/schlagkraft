@@ -128,13 +128,13 @@
   }
   const CLASSES = { strength: 'good', weakness: 'bad', typical: 'dim', unclear: 'dim', unknown: 'dim' }
   const percent = (n: number) => n.toLocaleString(locale(), { style: 'percent', maximumFractionDigits: 0 })
-  function amount({ type, ratio, verdict }: AreaResult): string {
-    if (ratio === null || verdict === 'unknown') return ''
-    const difference = Math.round((ratio - 1) * 100) / 100
+  function amount({ type, likely, verdict }: AreaResult): string {
+    if (likely === null || verdict === 'unknown') return ''
+    const difference = Math.round((likely - 1) * 100) / 100
     if (!difference) return t(`gleich viele ${COUNTED[type]()} wie andere`, `as many ${COUNTED[type]()} as others`)
     return difference < 0 ? t(`${percent(-difference)} weniger ${COUNTED[type]()}`, `${percent(-difference)} fewer ${COUNTED[type]()}`) : t(`${percent(difference)} mehr ${COUNTED[type]()}`, `${percent(difference)} more ${COUNTED[type]()}`)
   }
-  const areas = $derived([...(player?.areas ?? [])].sort((a, b) => (a.verdict === 'unknown' ? 1 : 0) - (b.verdict === 'unknown' ? 1 : 0) || (a.ratio ?? 9) - (b.ratio ?? 9)))
+  const areas = $derived([...(player?.areas ?? [])].sort((a, b) => (a.verdict === 'unknown' ? 1 : 0) - (b.verdict === 'unknown' ? 1 : 0) || (a.likely ?? 9) - (b.likely ?? 9)))
 
   const weak = $derived.by(() => {
     if (!player?.weakSpot) return null
@@ -145,7 +145,7 @@
       ...(opening ? [{ opening, list: puzzlesAbout(puzzles.all, topic, opening.ids) }] : []),
       { opening: null, list: puzzlesAbout(puzzles.all, topic) },
     ].map((c) => { const { fresh, due } = countsOf(c.list, training.progress, Date.now()); return { ...c, open: fresh + due } })
-    return { skill, topic, practice, choices, ratio: profile.current!.skills.find((s) => s.skill === skill)!.ratio! }
+    return { skill, topic, practice, choices, likely: profile.current!.skills.find((s) => s.skill === skill)!.likely! }
   })
   function practise(choice: NonNullable<typeof weak>['choices'][number]) {
     void training.start(choice.list, weak!.topic, choice.opening)
@@ -205,7 +205,7 @@
 
       {#if weak}
         <h3>{t('Daran solltest du arbeiten', 'What to work on')}</h3>
-        <p><strong>{nameAs(weak.skill, 'weakness')}</strong>: {t(`${percent(weak.ratio - 1)} öfter als bei Gleichstarken.`, `${percent(weak.ratio - 1)} more often than players of your rating.`)}
+        <p><strong>{nameAs(weak.skill, 'weakness')}</strong>: {t(`vermutlich ${percent(weak.likely - 1)} öfter als bei Gleichstarken.`, `probably ${percent(weak.likely - 1)} more often than players of your rating.`)}
           {#if weak.practice}{t(`Von deinen Eröffnungen passiert es am häufigsten in: ${localName(weak.practice.name)}, ${weak.practice.cases}-mal in ${weak.practice.games} Partien.`, `Of your openings it happens most often in the ${localName(weak.practice.name)}, ${weak.practice.cases} times in ${weak.practice.games} games.`)}{/if}
         </p>
         <p>{t('Meide solche Stellungen nicht, sondern übe die Entscheidung.', 'Do not avoid such positions, practise the decision.')}</p>
