@@ -97,7 +97,7 @@ test('keeps the results of each game, but only as long as the rules are the same
   await expect(amounts).toHaveCount(0)
 })
 
-test('shows the type of player with its scales', async ({ page }) => {
+test('shows what the player is good at, what to work on and how they play', async ({ page }) => {
   await page.route('https://lichess.org/**', (route) => route.fulfill({ body: games.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
   await page.goto('/')
   const card = page.getByRole('form', { name: 'Lichess' })
@@ -105,10 +105,15 @@ test('shows the type of player with its scales', async ({ page }) => {
   await card.getByRole('button', { name: 'Partien laden' }).click()
 
   const style = page.getByRole('region', { name: 'Dein Spielertyp' })
-  await expect(style).toContainText('Allrounder')
+  await expect(style.locator('.areas > li')).toHaveCount(7)
+  await expect(style).toContainText('Daran solltest du arbeiten')
+  await expect(style).toContainText('Figur eingestellt')
+  await style.getByText('So spielst du').click()
   await expect(style.locator('.traits > li')).toHaveCount(6)
   // The test games end after ten moves
   await expect(style).toContainText('Dafür reichen deine Partien noch nicht.')
+  await style.getByRole('button', { name: /Aufgabe/ }).first().click()
+  await expect(page.getByRole('region', { name: 'Deine Fehler als Aufgaben' })).toContainText('Thema: Figur eingestellt')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
 
@@ -177,4 +182,60 @@ test('shows over-the-board and online games side by side', async ({ page }) => {
   await expect(style.getByRole('heading', { name: 'Deine derzeitigen Eröffnungen' })).toBeVisible()
   await expect(style.locator('tbody tr')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('leads to each section from the list on the left', async ({ page, isMobile }) => {
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Abschnitte' })
+  await expect(nav.getByRole('link')).toHaveText(['Partien holen'])
+  await page.route('https://lichess.org/**', (route) => route.fulfill({ body: games.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
+  const card = page.getByRole('form', { name: 'Lichess' })
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+  await expect(nav.getByRole('link', { name: 'Spielertyp' })).toBeVisible()
+
+  const targets = await nav.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href')!.slice(1)))
+  expect(targets.length).toBeGreaterThanOrEqual(9)
+  for (const id of targets) await expect(page.locator(`[id="${id}"]`)).toHaveCount(1)
+
+  for (const name of ['Wochenplan', 'Spielertyp', 'Bücher und Kurse']) {
+    const link = nav.getByRole('link', { name })
+    await link.click()
+    await expect(page.locator(`[id="${(await link.getAttribute('href'))!.slice(1)}"]`)).toBeInViewport()
+    await expect(link).toHaveAttribute('aria-current', 'location')
+    await expect(link).toBeInViewport()
+  }
+  const box = (await nav.boundingBox())!
+  if (isMobile) expect(box.height).toBeLessThan(80)
+  else expect(box.width).toBeLessThan(260)
+  // The folded import opens again
+  await page.reload()
+  await nav.getByRole('link', { name: 'Partien holen' }).click()
+  await expect(card).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('shows the next level without any weakness, and books for the rating that is typed in', async ({ page }) => {
+  // Everybody hangs something now and then, this player as often as others
+  const usual = games.map((g, i) => ({ ...g, analysis: MOVES.split(' ').map((_, ply) => (i % 14 === 0 && ply === 4 ? { eval: -900 } : i % 14 === 0 && ply === 5 ? { eval: 0, best: 'f6g4' } : { eval: 0 })) }))
+  await page.route('https://lichess.org/**', (route) => route.fulfill({ body: usual.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
+  await page.goto('/')
+  const card = page.getByRole('form', { name: 'Lichess' })
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+
+  const level = page.getByRole('region', { name: 'Dein nächstes Level' })
+  await expect(level).toContainText('Von etwa 1200 auf 1400')
+  await expect(level).toContainText('Größter Hebel')
+
+  const books = page.getByRole('region', { name: 'Bücher und Kurse' })
+  await expect(books).toContainText('grob geschätzt aus deinen Online-Wertungen')
+  await books.getByLabel('Deine DWZ oder Elo').fill('1550')
+  await books.getByLabel('Deine DWZ oder Elo').blur()
+  await expect(level).toContainText('Von etwa 1550 auf 1750')
+  await expect(books).toContainText('1001 Chess Exercises for Club Players')
+  await expect(books).toContainText('Alternative auf Deutsch')
+  await expect(books).toContainText('100 Endspiele, die Sie kennen müssen')
+  await expect(books).not.toContainText('Stufe 3')
+  await expect(books).not.toContainText('Lichess Practice')
 })

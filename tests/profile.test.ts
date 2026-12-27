@@ -153,3 +153,17 @@ describe('buildProfile', () => {
     expect(buildProfile([game(true, { evals: undefined })], NOW, null)).toMatchObject({ games: 0, unrated: 0, mistakes: 0 })
   })
 })
+
+describe('board rating', () => {
+  const board = (games: Game[], own: number | null = null) => buildProfile(games, NOW, own).board
+  const online = many(20, 0, { myRating: 1700 })
+
+  it('prefers the typed in rating, then the latest tournament games, then the online rating', () => {
+    const old = many(30, 0, { source: 'otb', myRating: 1300, playedAt: NOW - 2000 * DAY })
+    const late = many(10, 0, { source: 'otb', myRating: 1560, playedAt: NOW - 900 * DAY })
+    expect(board([...online, ...old, ...late], 1600)).toEqual({ rating: 1600, from: 'own' })
+    expect(board([...online, ...old, ...late])).toEqual({ rating: 1560, from: 'games' })
+    expect(board(online)).toEqual({ rating: 1400, from: 'online' })
+    expect(board([])).toBeNull()
+  })
+})

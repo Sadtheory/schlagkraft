@@ -7,6 +7,9 @@ export type Color = 'white' | 'black'
 /** Engine evaluation after a move, from White's point of view */
 export type Eval = { cp: number } | { mate: number } | null
 
+/** 1 quick, 2 precise, 3 very precise */
+export type Depth = 1 | 2 | 3
+
 export interface TimeControl {
   base: number
   increment: number
@@ -35,7 +38,14 @@ export interface Game {
   evals?: Eval[]
   /** better moves in UCI by index of the mistake in `moves` */
   best?: Record<number, string>
+  /** how closely the engine in the browser looked, missing for evaluations from Lichess and for older ones */
+  depth?: Depth
   url?: string
+}
+
+/** 0 without an analysis. The one of Lichess is as good as the best one here, older ones from here were precise. */
+export function depthOf({ evals, depth, source }: Game): Depth | 0 {
+  return evals ? (depth ?? (source === 'lichess' ? 3 : 2)) : 0
 }
 
 /** Shorter games say nothing about playing strength */
@@ -55,7 +65,7 @@ export function isSameGame(a: Game, b: Game): boolean {
 
 /**
  * Adds new games. A game with a known id is replaced, because Lichess may have analysed it since.
- * An analysis made here is kept if the new copy has none.
+ * An analysis made here is kept if the new copy has none or a less precise one.
  */
 export function mergeGames(existing: Game[], incoming: Game[]): { games: Game[]; added: number; duplicates: number } {
   const byId = new Map(existing.map((g) => [g.id, g]))
@@ -68,7 +78,7 @@ export function mergeGames(existing: Game[], incoming: Game[]): { games: Game[];
   for (const g of incoming) {
     if (byId.has(g.id)) {
       const known = byId.get(g.id)!
-      byId.set(g.id, g.evals ? g : { ...g, evals: known.evals, best: known.best })
+      byId.set(g.id, g.evals && depthOf(g) >= depthOf(known) ? g : { ...g, evals: known.evals, best: known.best, ...(known.depth && { depth: known.depth }) })
       duplicates++
       continue
     }

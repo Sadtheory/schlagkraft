@@ -2,10 +2,11 @@
 
 import type { Game, Speed } from '../model/game'
 import { baseWeight, weighGames } from '../model/weights'
-import { chanceOfAny, dispersionOf, expectedRate, median, ownOffsets, toLichess } from './reference'
+import { chanceOfAny, dispersionOf, expectedRate, median, ownOffsets, toBoard, toLichess } from './reference'
 import { openingResults, type OpeningBook, type OpeningResult } from './openings'
 import { areaOf, MORE_IS_BETTER, observe, parentOf, SKILLS, type Area, type Skill } from './skills'
-import { styleOf, type StyleResult } from './style'
+import { practiceFor, styleOf, type Practice, type StyleResult } from './style'
+import { AREAS, typeOf, TYPES, weakSpotOf, type AreaResult, type PlayerType } from './types'
 import { TRADES } from './subareas'
 import { reviewGame } from './review'
 import { tacticsOf, type MistakeKind, type TacticalError } from './tactics'
@@ -67,6 +68,15 @@ export interface Totals {
   phases: Record<'opening' | 'middlegame' | 'endgame', number>
 }
 
+/** What the player is good at, and what to work on */
+export interface Player {
+  type: PlayerType
+  second: PlayerType | null
+  areas: AreaResult[]
+  /** the most important proven weakness, with the own opening in which it shows up most often */
+  weakSpot: { skill: Skill; practice: Practice | null } | null
+}
+
 export interface Profile {
   /** analysed games that could be compared */
   games: number
@@ -78,12 +88,15 @@ export interface Profile {
   totals: Totals
   /** current rating on the scale of Lichess, null if unknown */
   rating: number | null
+  /** over-the-board rating for choosing books: typed in, from the latest rated games over the board, or estimated from online games */
+  board: { rating: number; from: 'own' | 'games' | 'online' } | null
   /** what Chess.com ratings are raised by, and from how many own games on both sites, 0 for the average */
   chesscom: { offset: number; common: number }
   skills: SkillResult[]
   openings: OpeningResult[]
   /** null with too few games */
   style: StyleResult | null
+  player: Player | null
 }
 
 /** With a larger relative error than this the number says nothing. It equals about six typical mistakes. */
@@ -97,6 +110,8 @@ const AREA_SIGMA = 3
 /** Points of the monthly curve may be less certain, they are only shown and not judged */
 const MAX_MONTH_ERROR = 0.7
 const RECENT_MONTHS = 3
+/** The current over-the-board rating is the median of this many games */
+const BOARD_GAMES = 10
 const EXAMPLES = 5
 
 interface Row {
@@ -108,20 +123,22 @@ interface Row {
   speed: Speed
 }
 
-/** Weighted sum of cases against the weighted sum of typical cases */
-function compare(rows: Row[], skill: Skill, today: number | null = null): Comparison {
+/** Weighted sum of cases against the weighted sum of typical cases, for one skill or several together */
+function compare(rows: Row[], skill: Skill | Skill[], today: number | null = null): Comparison {
   let observed = 0
   let expected = 0
   let variance = 0
-  const dispersion = dispersionOf(skill)
-  for (const row of rows) {
-    const { exposure, events } = row.seen[skill]
-    if (!exposure && !events.length) continue
-    const typical = exposure * expectedRate(skill, row.speed, today ?? row.rating)
-    observed += row.weight * events.length
-    expected += row.weight * typical
-    // Counts of rare events scatter roughly like a Poisson distribution
-    variance += dispersion * row.weight ** 2 * typical
+  for (const one of Array.isArray(skill) ? skill : [skill]) {
+    const dispersion = dispersionOf(one)
+    for (const row of rows) {
+      const { exposure, events } = row.seen[one]
+      if (!exposure && !events.length) continue
+      const typical = exposure * expectedRate(one, row.speed, today ?? row.rating)
+      observed += row.weight * events.length
+      expected += row.weight * typical
+      // Counts of rare events scatter roughly like a Poisson distribution
+      variance += dispersion * row.weight ** 2 * typical
+    }
   }
   return expected > 0 ? { ratio: observed / expected, error: Math.sqrt(variance) / expected } : { ratio: null, error: Infinity }
 }
@@ -254,5 +271,18 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
       examples: cases.slice(0, EXAMPLES).map(({ e, game }): Example => ({ ...e, game })),
     }
   })
-  return { rating: current.length ? today : null, games: rows.length, unrated: analysed.length - rated.length, chesscom: { offset: offsets.chesscom, common }, mistakes: errors.length, unnamed: errors.filter((e) => !e.motif).length, totals, skills, openings: book ? openingResults(analysed, book, now) : [], style }
+  const latest = all.filter((g) => g.source === 'otb' && g.myRating && g.playedAt !== null).sort((a, b) => b.playedAt! - a.playedAt!).slice(0, BOARD_GAMES)
+  const board: Profile['board'] = ownRating ? { rating: ownRating, from: 'own' } : latest.length ? { rating: median(latest.map((g) => g.myRating!)), from: 'games' } : current.length ? { rating: toBoard(today), from: 'online' } : null
+  let player: Player | null = null
+  if (style) {
+    const areas = TYPES.map((type): AreaResult => {
+      const result = compare(rows, AREAS[type])
+      return { type, ...result, verdict: verdictOf(result) }
+    })
+    const weak = weakSpotOf(skills)
+    // An endgame or the clock has little to do with the opening
+    const early = weak && weak.area !== 'time' && weak.skill !== 'endgame' && parentOf(weak.skill) !== 'endgame'
+    player = { ...typeOf(areas), areas, weakSpot: weak && { skill: weak.skill, practice: early && book ? practiceFor(rows, book, weak.skill) : null } }
+  }
+  return { rating: current.length ? today : null, board, games: rows.length, unrated: analysed.length - rated.length, chesscom: { offset: offsets.chesscom, common }, mistakes: errors.length, unnamed: errors.filter((e) => !e.motif).length, totals, skills, openings: book ? openingResults(analysed, book, now) : [], style, player }
 }

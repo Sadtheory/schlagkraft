@@ -30,6 +30,7 @@ const panel = (page: Page) => page.getByRole('region', { name: 'Analyse' })
 const analysed = async (page: Page) => Number((await panel(page).getByText(/analysiert\. Das/).textContent())!.trim().split(' ')[0])
 
 test('analyses a game with the real engine and keeps the result', async ({ page }) => {
+  test.setTimeout(90_000)
   // White leaves the queen en prise on move 4
   await importGames(page, 1, '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxe5+ Nxe5 5. Bb3 d5')
   const cell = page.locator('tbody tr td:nth-child(5)')
@@ -38,14 +39,24 @@ test('analyses a game with the real engine and keeps the result', async ({ page 
   await expect(panel(page)).toContainText('1 von 1 Partie analysiert. Das sind 100', { timeout: 20_000 })
   await expect(cell).toHaveText(/^[1-3]$/)
   await expect(panel(page).getByRole('button')).toHaveCount(0)
+
+  // A higher level offers the same game again and keeps the old result until then
+  await panel(page).getByRole('radio', { name: /^Sehr genau/ }).check()
+  await expect(panel(page).getByRole('button', { name: 'Genauer analysieren' })).toBeVisible()
+  await expect(cell).toHaveText(/^[1-3]$/)
+  await panel(page).getByRole('button', { name: 'Genauer analysieren' }).click()
+  await expect(panel(page)).toContainText('1 von 1 Partie analysiert. Das sind 100', { timeout: 40_000 })
   const count = await cell.textContent()
 
   await page.reload()
+  await expect(panel(page).getByRole('radio', { name: /^Sehr genau/ })).toBeChecked()
   await expect(panel(page)).toContainText('1 von 1 Partie analysiert')
   await expect(cell).toHaveText(count!)
 })
 
 test('pauses, stays paused after a reload and finishes after going on', async ({ page }) => {
+  // Real analysis of twelve games, small machines need more than the usual 30 seconds
+  test.setTimeout(120_000)
   await importGames(page, 12, different)
   await panel(page).getByRole('button', { name: 'Analyse starten' }).click()
   await expect.poll(() => analysed(page), { timeout: 20_000 }).toBeGreaterThan(0)
@@ -58,15 +69,16 @@ test('pauses, stays paused after a reload and finishes after going on', async ({
   await expect(panel(page).getByRole('button', { name: 'Weiter analysieren' })).toBeVisible()
   expect(await analysed(page)).toBe(before)
   await panel(page).getByRole('button', { name: 'Weiter analysieren' }).click()
-  await expect(panel(page)).toContainText('12 von 12 Partien analysiert', { timeout: 40_000 })
+  await expect(panel(page)).toContainText('12 von 12 Partien analysiert', { timeout: 90_000 })
 })
 
 test('goes on by itself after a reload in the middle', async ({ page }) => {
+  test.setTimeout(120_000)
   await importGames(page, 8, different)
   await panel(page).getByRole('button', { name: 'Analyse starten' }).click()
   await expect.poll(() => analysed(page), { timeout: 20_000 }).toBeGreaterThan(0)
   await page.reload()
-  await expect(panel(page)).toContainText('8 von 8 Partien analysiert', { timeout: 40_000 })
+  await expect(panel(page)).toContainText('8 von 8 Partien analysiert', { timeout: 90_000 })
 })
 
 test('says so when the engine does not start', async ({ page }) => {

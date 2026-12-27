@@ -51,6 +51,7 @@ function isGame(g: unknown): g is Game {
     optional(g.clocks, (v) => Array.isArray(v) && v.every((c) => c === null || isNumber(c))) &&
     optional(g.evals, (v) => Array.isArray(v) && v.every(isEval)) &&
     optional(g.best, (v) => isObject(v) && Object.values(v).every((m) => isText(m) && /^[a-h][1-8][a-h][1-8][nbrq]?$/.test(m))) &&
+    optional(g.depth, (v) => [1, 2, 3].includes(v as number)) &&
     Array.isArray(g.moves) && g.moves.every(isText) && isPlayable(g.moves)
   )
 }

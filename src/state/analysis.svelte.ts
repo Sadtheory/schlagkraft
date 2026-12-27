@@ -1,14 +1,20 @@
-// Analyses all games without evaluations in the background, the most important ones first.
+// Analyses all games in the background that are not yet as precise as wanted, the most important ones first.
 
 import { analyseGame, type Analysis, type Nodes, type SharedResults } from '../analysis/analyse'
 import { StockfishEngine, type Engine } from '../engine/uci'
-import type { Game } from '../model/game'
+import { depthOf, type Depth, type Game } from '../model/game'
 import { weighGames } from '../model/weights'
 import { library } from './library.svelte'
 import { readStored, writeStored } from './stored'
 
-/** Positions the engine looks at per move. See the README for how this was chosen. */
-export const NODES: Nodes = { quick: 25_000, full: 100_000 }
+/** Positions the engine looks at per move, and the time compared with level 2. See the README for how this was chosen. */
+export const LEVELS: Record<Depth, Nodes & { time: number }> = {
+  1: { quick: 10_000, full: 40_000, time: 0.45 },
+  2: { quick: 25_000, full: 100_000, time: 1 },
+  3: { quick: 100_000, full: 400_000, time: 4 },
+}
+/** Time per half move on level 2 until something is measured, for a usual computer */
+const GUESS_MS = 170
 /** A game that breaks the engine this often is left out until the next start */
 const MAX_ATTEMPTS = 2
 /** This many failures in a row, over all games, mean that the engine does not work here at all */
@@ -21,10 +27,10 @@ export function workerCount(cores: number, phone: boolean): number {
 
 export interface QueueSetup {
   games: () => Game[]
-  save: (id: string, analysis: Analysis) => Promise<void>
+  save: (id: string, analysis: Analysis, depth: Depth) => Promise<void>
   startEngine: () => Promise<Engine>
   workers: number
-  nodes: Nodes
+  levels: Record<Depth, Nodes & { time: number }>
 }
 
 /** Everything between start and pause. Workers of an old run notice that they are no longer needed. */
@@ -38,13 +44,20 @@ interface Run {
   failures: number
 }
 
+function storedLevel(): Depth {
+  const level = readStored<unknown>('analysis-level', 2)
+  return level === 1 || level === 3 ? level : 2
+}
+
 export class AnalysisQueue {
   running = $state(false)
   /** the engine does not start or keeps crashing */
   engineFailed = $state(false)
   /** ids of games the engine failed on */
   skipped = $state.raw<ReadonlySet<string>>(new Set())
-  /** measured time per half move on one worker, null before the first game */
+  /** how closely the engine looks at the games */
+  level = $state<Depth>(storedLevel())
+  /** measured time per half move on one worker and level 2, null before the first game */
   msPerPly = $state(readStored<number | null>('ms-per-move', null))
   #setup: QueueSetup
   #run: Run | null = null
@@ -54,9 +67,16 @@ export class AnalysisQueue {
     this.#setup = setup
   }
 
-  /** Expected time for these half moves in ms, null if nothing was measured yet */
-  timeFor(plies: number): number | null {
-    return this.msPerPly === null ? null : (plies * this.msPerPly) / this.#setup.workers
+  /** Expected time for these half moves in ms. Rough as long as `msPerPly` is null. */
+  timeFor(plies: number, level: Depth = this.level): number {
+    return (plies * (this.msPerPly ?? GUESS_MS) * this.#setup.levels[level].time) / this.#setup.workers
+  }
+
+  /** Games in work are finished on their old level and come again later if that is too low */
+  setLevel(level: Depth): void {
+    this.level = level
+    writeStored('analysis-level', level)
+    this.refill()
   }
 
   start(): void {
@@ -99,10 +119,12 @@ export class AnalysisQueue {
 
   #take(run: Run): Game | null {
     const games = this.#setup.games()
-    const open = games.filter((g) => !g.evals && !run.busy.has(g.id) && !this.skipped.has(g.id))
+    const open = games.filter((g) => depthOf(g) < this.level && !run.busy.has(g.id) && !this.skipped.has(g.id))
     if (!open.length) return null
     const weights = weighGames(games, Date.now())
-    const next = open.reduce((a, b) => (weights.get(b.id)! > weights.get(a.id)! ? b : a))
+    // First every game once, then those again that were analysed less precisely
+    const fresh = open.filter((g) => !g.evals)
+    const next = (fresh.length ? fresh : open).reduce((a, b) => (weights.get(b.id)! > weights.get(a.id)! ? b : a))
     run.busy.add(next.id)
     return next
   }
@@ -113,6 +135,7 @@ export class AnalysisQueue {
     let game: Game | null = first
     while (game) {
       const { id, moves } = game
+      const level = this.level
       try {
         if (!engine) {
           engine = await this.#setup.startEngine()
@@ -120,11 +143,11 @@ export class AnalysisQueue {
         }
         const started = performance.now()
         // The game may be removed or arrive with an analysis from Lichess in the meantime
-        const analysis = await analyseGame(engine, game, this.#setup.nodes, () => !run.active || !this.#isOpen(id), this.#shared)
+        const analysis = await analyseGame(engine, game, this.#setup.levels[level], () => !run.active || !this.#isOpen(id, level), this.#shared)
         if (analysis) {
-          await this.#setup.save(id, analysis)
+          await this.#setup.save(id, analysis, level)
           run.failures = 0
-          this.#measure((performance.now() - started) / moves.length)
+          this.#measure((performance.now() - started) / moves.length / this.#setup.levels[level].time)
         }
       } catch {
         // Only a failure while the engine was at work can be the fault of the game
@@ -142,8 +165,8 @@ export class AnalysisQueue {
     if (run.active && !run.workers) this.pause()
   }
 
-  #isOpen(id: string): boolean {
-    return this.#setup.games().some((g) => g.id === id && !g.evals)
+  #isOpen(id: string, level: Depth): boolean {
+    return this.#setup.games().some((g) => g.id === id && depthOf(g) < level)
   }
 
   #failed(run: Run, id: string | null): void {
@@ -167,8 +190,8 @@ export class AnalysisQueue {
 
 export const analysis = new AnalysisQueue({
   games: () => library.games,
-  save: (id, result) => library.saveAnalysis(id, result),
+  save: (id, result, depth) => library.saveAnalysis(id, result, depth),
   startEngine: () => StockfishEngine.start(),
   workers: typeof navigator === 'undefined' ? 1 : workerCount(navigator.hardwareConcurrency || 2, typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches),
-  nodes: NODES,
+  levels: LEVELS,
 })

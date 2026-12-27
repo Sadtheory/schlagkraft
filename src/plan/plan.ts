@@ -4,6 +4,7 @@ import type { OpeningResult } from '../analysis/openings'
 import type { Profile, SkillResult } from '../analysis/profile'
 import { OPENING_AREAS, parentOf, PLANS, type Skill } from '../analysis/skills'
 import { ENDGAMES, TRADES } from '../analysis/subareas'
+import { leversOf } from './level'
 import { mostFrequent, topicOf } from '../training/topics'
 
 /** Keys of Lichess puzzle themes, as in https://lichess.org/training/fork */
@@ -43,6 +44,8 @@ export interface Plan {
   habits: Skill[]
   /** the most frequent kind of mistake, whether or not others make it as often. Null without own mistakes. */
   frequent: Skill | null
+  /** without a proven weakness the plan works on what separates the player from the next level */
+  aim: 'weakness' | 'level' | null
   /** openings to repeat first */
   openings: OpeningResult[]
 }
@@ -162,9 +165,12 @@ function focusAt(focuses: Focus[], unit: number): Focus {
 
 export function buildPlan(hours: number, dayCount: number, profile: Profile | null): Plan {
   const rating = profile?.rating ?? 1500
-  const focuses = focusesOf(profile?.skills ?? [], rating)
+  const proven = (profile?.skills ?? []).some((s) => s.verdict === 'weakness')
+  const levers = proven ? [] : leversOf(profile).map((l) => l.skill)
+  const skills = (profile?.skills ?? []).map((s): SkillResult => (levers.includes(s.skill) ? { ...s, verdict: 'weakness' } : s))
+  const focuses = focusesOf(skills, rating)
   const total = Math.max(dayCount * MIN_UNIT, round(hours * 60))
-  const weaknesses = (profile?.skills ?? []).filter((s) => s.verdict === 'weakness').sort((a, b) => badness(b) - badness(a)).map((s) => s.skill)
+  const weaknesses = skills.filter((s) => s.verdict === 'weakness').sort((a, b) => badness(b) - badness(a)).map((s) => s.skill)
   // A weak area says more than the phase it belongs to
   const precise = weaknesses.filter((s) => !weaknesses.some((other) => isPartOf(other, s)))
   const habits = precise.filter((s) => HABITS.includes(s))
@@ -252,5 +258,5 @@ export function buildPlan(hours: number, dayCount: number, profile: Profile | nu
   const usual = rating < 1500 ? 'pawnEndgame' : 'rookEndgame'
   const endgame = !endgames.length || endgames[0] === 'endgame' ? usual : (ENDGAME_THEMES[endgames[0]] ?? 'endgame')
   const phases = [...endgames.slice(0, 1), ...precise.filter((s) => s === 'opening')]
-  return { days, focuses, endgame, phases, habits: habits.slice(0, MAX_HABITS), frequent, openings }
+  return { days, focuses, endgame, phases, habits: habits.slice(0, MAX_HABITS), frequent, aim: proven ? 'weakness' : levers.length ? 'level' : null, openings }
 }

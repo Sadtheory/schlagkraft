@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { OpeningBook } from '../src/analysis/openings'
-import { adviceFor, deviation, MIN_GAMES, ownOpenings, styleOf, typeOf, type StyleRow, type TraitFit, type TraitResult } from '../src/analysis/style'
+import { changesFor, deviation, MIN_GAMES, ownOpenings, practiceFor, styleOf, type OwnOpening, type StyleRow, type TraitFit, type TraitResult } from '../src/analysis/style'
+import { observe } from '../src/analysis/skills'
+import { typeOf, weakSpotOf, type AreaResult, type StrengthType } from '../src/analysis/types'
+import type { SkillResult } from '../src/analysis/profile'
 import { TRAITS, traitsOf, type Trait } from '../src/analysis/traits'
 import type { Game } from '../src/model/game'
 
@@ -41,17 +44,24 @@ describe('deviation', () => {
 })
 
 describe('typeOf', () => {
-  const at = (some: Partial<Record<Trait, number>>) => typeOf({ ...(Object.fromEntries(TRAITS.map((t) => [t, 0])) as Record<Trait, number>), ...some })
+  const area = (type: StrengthType, ratio: number, error = 0.05, verdict: AreaResult['verdict'] = 'strength'): AreaResult => ({ type, ratio, error, verdict })
 
-  it('names the type whose direction fits best', () => {
-    expect(at({ attack: 1.5, advance: 1 })).toEqual({ type: 'attacker', second: null })
-    expect(at({ keep: -1.5 }).type).toBe('technician')
-    expect(at({ closed: 1.5, keep: 1 }).type).toBe('strategist')
+  it('names the two best strengths, a certain one before an uncertain one', () => {
+    expect(typeOf([area('opener', 0.75), area('finisher', 0.65, 0.12), area('tactician', 0.7)])).toEqual({ type: 'tactician', second: 'finisher' })
+    expect(typeOf([area('endgamer', 0.7)])).toEqual({ type: 'endgamer', second: null })
   })
 
-  it('names a second type that is nearly as strong, and none without a clear trait', () => {
-    expect(at({ imbalance: 1.5, risk: 1.6 })).toEqual({ type: 'original', second: 'gambler' })
-    expect(at({ attack: 0.5 })).toEqual({ type: 'allrounder', second: null })
+  it('names nothing that is not proven', () => {
+    expect(typeOf([area('opener', 0.6, 0.3, 'unclear'), area('clock', 1.5, 0.1, 'weakness')])).toEqual({ type: 'allrounder', second: null })
+  })
+})
+
+describe('weakSpotOf', () => {
+  const skill = (name: string, ratio: number, count: number, verdict = 'weakness') => ({ skill: name, ratio, count, verdict }) as SkillResult
+
+  it('takes the weakness with the most additional mistakes, and the whole instead of a part', () => {
+    expect(weakSpotOf([skill('hasty', 2, 10), skill('badTrade', 1.7, 100), skill('knightForBishop', 9, 200), skill('hungPiece', 3, 900, 'unclear')])!.skill).toBe('badTrade')
+    expect(weakSpotOf([skill('savedGame', 0.5, 50), skill('endgame', 1, 500, 'typical')])).toBeNull()
   })
 })
 
@@ -78,35 +88,55 @@ describe('own openings', () => {
   it('lists what is played at the moment, even if it cannot be compared', () => {
     const list = Array.from({ length: 100 }, (_, i) => ({ game: game(i < 60 ? 'd4 Nf6 c4 g6 Nc3 d5' : 'd4 d5 c4 e6', { color: 'black' }), weight: 1, rating: 1500, speed: 'rapid' as const }))
     const book: OpeningBook = { names: ['Grünfeld Defense', "Queen's Gambit Declined"], positions: { 'rnbqkb1r/ppp1pp1p/5np1/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w': 0, 'rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w': 1 } }
-    expect(styleOf(list, book)!.own).toEqual([
-      { slot: 'blackD4', name: 'Grünfeld Defense', recent: 60, games: 60, score: 0.5, fit: null },
-      { slot: 'blackD4', name: "Queen's Gambit Declined", recent: 40, games: 40, score: 0.5, fit: null },
+    const even = { slot: 'blackD4', score: 0.5, expected: 0.5, verdict: 'even' }
+    expect(styleOf(list, book)!.own).toMatchObject([
+      { ...even, name: 'Grünfeld Defense', recent: 60, games: 60 },
+      { ...even, name: "Queen's Gambit Declined", recent: 40, games: 40 },
     ])
     // Given up more than a year before the latest game, or only tried twice
     const DAY = 86_400_000
     const later = list.map((r, i) => (i < 58 ? r : { ...r, game: { ...r.game, playedAt: 400 * DAY } }))
-    expect(ownOpenings(later, book, [])).toMatchObject([{ name: "Queen's Gambit Declined", recent: 40 }])
+    expect(ownOpenings(later, book)).toMatchObject([{ name: "Queen's Gambit Declined", recent: 40 }])
     // With White a defence is not an own choice, unless it belongs to an opening of White
     const white = list.map((r) => ({ ...r, game: { ...r.game, color: 'white' as const } }))
-    expect(ownOpenings(white, book, []).map((o) => o.name)).toEqual(["Queen's Gambit"])
-    // The better fit comes first, whatever is played more
-    const fits = [{ slot: 'blackD4' as const, name: "Queen's Gambit Declined", fit: 0.2, played: 40, because: [] }]
-    expect(ownOpenings(list, book, fits).map((o) => o.fit)).toEqual([0.2, null])
+    expect(ownOpenings(white, book).map((o) => o.name)).toEqual(["Queen's Gambit"])
+  })
+
+  const DANISH: OpeningBook = { names: ["King's Gambit"], positions: { 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w': 0 } }
+  const played = (n: number, over: Partial<Game>, moves = GAMBIT): StyleRow[] => Array.from({ length: n }, () => ({ game: game(moves, over), weight: 1, rating: 1500, speed: 'rapid' as const }))
+
+  it('judges an opening by the points against the expected ones, not by the points alone', () => {
+    const verdict = (n: number, over: Partial<Game>) => ownOpenings(played(n, over), DANISH)[0].verdict
+    expect(verdict(60, { score: 1 })).toBe('good')
+    expect(verdict(60, { score: 0 })).toBe('bad')
+    expect(verdict(60, { score: 0, opponentRating: 2300 })).toBe('even')
+    expect(verdict(10, { score: 0 })).toBe('unknown')
+    expect(verdict(60, { score: 0, opponentRating: undefined })).toBe('unknown')
+  })
+
+  it('finds the opening in which a weakness shows up, but not from a few cases', () => {
+    const evals = GAMBIT.split(' ').map((_, i) => ({ cp: i < 14 ? 0 : -900 }))
+    const rows = played(6, { evals }).map((r) => ({ ...r, seen: observe(r.game, DANISH) }))
+    const found = practiceFor(rows, DANISH, 'opening')!
+    expect(found).toMatchObject({ slot: 'whiteOpen', name: "King's Gambit", games: 6, cases: 6 })
+    expect(found.ids.has(rows[0].game.id)).toBe(true)
+    expect(practiceFor(rows.slice(0, 4), DANISH, 'opening')).toBeNull()
   })
 })
 
-describe('adviceFor', () => {
-  const book: OpeningBook = { names: [], positions: {} }
-  const result = (trait: Trait, position: number, better: TraitResult['better'] = null): TraitResult => ({ trait, position, error: 0.1, marked: position !== 0, gain: null, better })
+describe('changesFor', () => {
+  const own = (verdict: OwnOpening['verdict'], name = "King's Gambit"): OwnOpening => ({ slot: 'whiteOpen', name, recent: 9, games: 60, score: 0.3, expected: 0.5, chances: 0, verdict })
+  const result = (trait: Trait, better: TraitResult['better'], position = 0): TraitResult => ({ trait, position, error: 0.1, marked: position !== 0, gain: null, better })
 
-  it('suggests gambits to those who give material', () => {
-    const advice = adviceFor([result('risk', 1.5)], [], book).filter((a) => a.slot === 'whiteOpen')
-    expect(advice[0]).toMatchObject({ name: "King's Gambit", played: 0, because: [{ trait: 'risk', high: true }] })
-    expect(advice.at(-1)!.fit).toBeLessThan(0)
+  it('leaves openings alone that do not clearly do badly', () => {
+    expect(changesFor([own('even'), own('good'), own('unknown')], [result('risk', 'high')])).toEqual([])
   })
 
-  it('follows clear results against the style, and is silent without either', () => {
-    expect(adviceFor([result('risk', 1.5, 'low')], [], book).filter((a) => a.slot === 'whiteOpen').at(-1)!.name).toBe("King's Gambit")
-    expect(adviceFor([result('risk', 0)], [], book)).toEqual([])
+  it('suggests others by the results and never by the preferences', () => {
+    const plain = changesFor([own('bad')], [])
+    expect(plain[0].instead).toHaveLength(3)
+    expect(plain[0].instead.map((o) => o.name)).not.toContain("King's Gambit")
+    expect(changesFor([own('bad')], [result('risk', null, 2)])).toEqual(plain)
+    expect(changesFor([own('bad', 'Italian Game')], [result('risk', 'high')])[0].instead[0]).toEqual({ name: "King's Gambit", because: [{ trait: 'risk', high: true }] })
   })
 })

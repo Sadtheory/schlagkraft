@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Analysis } from '../src/analysis/analyse'
 import type { Engine } from '../src/engine/uci'
-import type { Game } from '../src/model/game'
+import type { Depth, Game } from '../src/model/game'
 import { AnalysisQueue, workerCount, type QueueSetup } from '../src/state/analysis.svelte'
 
 const DAY = 86_400_000
@@ -32,11 +32,11 @@ function setup(games: Game[], over: Partial<QueueSetup> = {}) {
       stop: () => void world.stopped++,
     }
   }
-  const save = async (id: string, analysis: Analysis) => {
+  const save = async (id: string, analysis: Analysis, depth: Depth) => {
     world.saved.push(id)
-    world.games = world.games.map((g) => (g.id === id ? { ...g, ...analysis } : g))
+    world.games = world.games.map((g) => (g.id === id ? { ...g, ...analysis, depth } : g))
   }
-  const queue = new AnalysisQueue({ games: () => world.games, save, startEngine, workers: 1, nodes: { quick: 1, full: 1 }, ...over })
+  const queue = new AnalysisQueue({ games: () => world.games, save, startEngine, workers: 1, levels: { 1: { quick: 1, full: 1, time: 0.5 }, 2: { quick: 2, full: 2, time: 1 }, 3: { quick: 3, full: 3, time: 4 } }, ...over })
   return { world, queue, finished: () => vi.waitFor(() => expect(queue.running).toBe(false)) }
 }
 
@@ -157,6 +157,37 @@ describe('AnalysisQueue', () => {
     expect(queue.engineFailed).toBe(true)
     expect(queue.skipped.size).toBe(0)
     expect(startEngine.mock.calls.length).toBeLessThanOrEqual(7)
+  })
+
+  it('analyses again on a higher level, new games first, and never what is precise enough', async () => {
+    const { world, queue, finished } = setup([game('lichess', { evals: [] }), game('old', { source: 'chesscom', evals: [] }), game('quick', { source: 'otb', evals: [], depth: 1 }), game('new', { speed: 'blitz' })])
+    queue.setLevel(3)
+    queue.start()
+    await finished()
+    expect(world.saved).toEqual(['new', 'quick', 'old'])
+    expect(world.games.map((g) => g.depth)).toEqual([undefined, 3, 3, 3])
+    queue.setLevel(1)
+    queue.start()
+    expect(queue.running).toBe(false)
+  })
+
+  it('goes on with the new level while it is running', async () => {
+    const { world, queue, finished } = setup([game('a')])
+    const g = gate()
+    world.gate = g.promise
+    queue.setLevel(1)
+    queue.start()
+    queue.setLevel(2)
+    g.open()
+    await finished()
+    expect(world.saved).toEqual(['a', 'a'])
+    expect(world.games[0].depth).toBe(2)
+  })
+
+  it('estimates the time of each level', () => {
+    const { queue } = setup([], { workers: 2 })
+    queue.msPerPly = 100
+    expect(([1, 2, 3] as const).map((level) => queue.timeFor(60, level))).toEqual([1500, 3000, 12000])
   })
 
   it('stops at once when there is nothing to do', () => {

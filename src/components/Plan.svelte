@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { toBoard } from '../analysis/reference'
-  import { materialFor, topicFor, type Material, type Topic } from '../plan/material'
   import type { Skill } from '../analysis/skills'
-  import { buildPlan, type Activity, type EndgameTheme, type Focus, type Session, type Theme } from '../plan/plan'
-  import { language, locale, plural, t } from '../state/i18n.svelte'
+  import { buildPlan, type Activity, type EndgameTheme, type Focus, type Session } from '../plan/plan'
+  import { locale, plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
   import { puzzles } from '../state/puzzles.svelte'
@@ -11,6 +9,7 @@
   import { countsOf } from '../training/puzzles'
   import { puzzlesAbout } from '../training/topics'
   import { readStored, writeStored } from '../state/stored'
+  import { HABITS, THEMES } from './advice'
   import { KIND_NAMES, nameAs, openingName, SKILL_NAMES, topicName } from './names'
   import { compared } from './rates'
 
@@ -22,10 +21,6 @@
   /** The first evaluation is still to come */
   const pending = $derived(!profile.current && library.games.some((g) => g.evals))
   const rating = $derived(profile.current?.rating ?? null)
-  const readings = $derived([...new Set(plan.habits.flatMap((h) => topicFor(h) ?? []))])
-  const material = $derived(materialFor(toBoard(rating ?? 1500), language.current, readings))
-  /** One for each topic, the weaknesses first */
-  const firstBooks = $derived([...new Set([...readings, 'tactics' as const, 'endgame' as const].flatMap((topic) => material.find((m) => m.topics.includes(topic)) ?? []))])
   /** Open puzzles for each topic of the week */
   const topics = $derived(
     new Map(
@@ -58,22 +53,6 @@
     endgame: () => t('Endspiel', 'Endgame'),
     openings: () => t('Eröffnung', 'Openings'),
   }
-  // The same words as on Lichess
-  const THEMES: Record<Theme, () => string> = {
-    mateIn1: () => t('Matt in 1', 'Mate in 1'),
-    mateIn2: () => t('Matt in 2', 'Mate in 2'),
-    mateIn3: () => t('Matt in 3', 'Mate in 3'),
-    hangingPiece: () => t('Hängende Figur', 'Hanging piece'),
-    fork: () => t('Gabel', 'Fork'),
-    defensiveMove: () => t('Verteidigungszug', 'Defensive move'),
-    kingsideAttack: () => t('Angriff auf den Königsflügel', 'Kingside attack'),
-    pin: () => t('Fesselung', 'Pin'),
-    discoveredAttack: () => t('Abzugsangriff', 'Discovered attack'),
-    capturingDefender: () => t('Verteidiger schlagen', 'Capture the defender'),
-    sacrifice: () => t('Opfer', 'Sacrifice'),
-    intermezzo: () => t('Zwischenzug', 'Intermezzo'),
-    mix: () => t('Gesunder Mix', 'Healthy mix'),
-  }
   const ENDGAMES: Record<EndgameTheme, () => string> = {
     pawnEndgame: () => t('Bauernendspiel', 'Pawn endgame'),
     rookEndgame: () => t('Turmendspiel', 'Rook endgame'),
@@ -82,37 +61,6 @@
     queenEndgame: () => t('Damenendspiel', 'Queen endgame'),
     queenRookEndgame: () => t('Damen- und Turmendspiel', 'Queen and rook endgame'),
     endgame: () => t('Endspiel', 'Endgame'),
-  }
-  const HABITS: Partial<Record<Skill, () => string>> = {
-    timeTrouble: () => t('Spiele mit Zuschlag pro Zug. Versuche, nach 20 Zügen noch die Hälfte der Zeit zu haben.', 'Play with an increment. Try to have half of your time left after 20 moves.'),
-    hasty: () => t('Sieh vor jedem Zug nach, was der Gegner danach schlagen oder mit Schach angreifen kann. Auch wenn der Zug klar scheint.', 'Before each move check what the opponent can capture or check afterwards, even if the move seems obvious.'),
-    wastedWin: () => t('Spiele deine gewonnenen Stellungen aus den Beispielen gegen den Computer zu Ende.', 'Play the won positions from your examples to the end against the computer.'),
-    middlegame: () => t('Suche in deinen Beispielen die Stelle, an der dein Plan schiefging, und schreib den besseren Plan in einem Satz auf.', 'Find the moment in your examples where your plan went wrong and write down the better plan in one sentence.'),
-    quiet: () => t('Frag dich in ruhigen Stellungen vor jedem Zug, welche deiner Figuren am schlechtesten steht, und verbessere sie.', 'In quiet positions ask yourself before each move which of your pieces is placed worst, and improve it.'),
-    transition: () => t('Prüfe vor jedem Damentausch, ob das Endspiel danach für dich gut ist.', 'Before each queen trade check whether the endgame after it is good for you.'),
-    positionalMistake: () => t('Schreib zu drei Beispielen auf, was der bessere Zug für deine Stellung getan hätte.', 'For three examples write down what the better move would have done for your position.'),
-    badTrade: () => t('Frag dich vor jedem Abtausch, wessen Figur gerade mehr leistet.', 'Before each trade ask yourself whose piece is doing more.'),
-    bishopForKnight: () => t('Frag dich, für wen das Ungleichgewicht danach besser ist. Behalte den Läufer, wenn die Stellung offen ist oder er eine wichtige Linie hält.', 'Ask yourself who gains from the imbalance. Keep the bishop if the position is open or if it holds an important diagonal.'),
-    knightForBishop: () => t('Prüfe, ob dein Springer auf seinem Feld mehr leistet als der Läufer, den du dafür bekommst.', 'Check whether your knight does more on its square than the bishop you get for it.'),
-    minorTrade: () => t('Tausche Leichtfiguren vor allem, wenn du damit die aktivere Figur des Gegners loswirst.', 'Trade minor pieces mainly when it removes the more active piece of your opponent.'),
-    rookTrade: () => t('Prüfe vor jedem Turmtausch, wem danach die offene Linie gehört.', 'Before each rook trade check who controls the open file afterwards.'),
-    queenTrade: () => t('Prüfe vor jedem Damentausch, ob das Endspiel danach für dich gut ist.', 'Before each queen trade check whether the endgame after it is good for you.'),
-    badPawnMove: () => t('Sieh vor jedem Bauernzug nach, welche Felder er dauerhaft schwächt. Bauern ziehen nicht zurück.', 'Before each pawn move check which squares it weakens for good. Pawns do not move back.'),
-    missedPlan: () => t('Nimm dir pro Woche drei Beispiele vor. Nenne deine schlechteste Figur und ihr bestes Feld, bevor du die Lösung ansiehst.', 'Take three examples per week. Name your worst piece and its best square before you look at the solution.'),
-    missedLever: () => t('Suche nach der Eröffnung alle Bauernzüge, die einen gegnerischen Bauern angreifen, und plane einen davon ein.', 'After the opening find all pawn moves that attack an enemy pawn and prepare one of them.'),
-    badLever: () => t('Prüfe vor einem Bauernhebel, wer von den offenen Linien danach mehr hat.', 'Before a pawn lever check who gains more from the lines it opens.'),
-    missedPawnPush: () => t('Frag dich, ob ein Bauer Raum gewinnen oder ein wichtiges Feld decken kann.', 'Ask yourself whether a pawn can gain space or cover an important square.'),
-    missedFile: () => t('Sieh nach jedem Bauerntausch nach, welche Linie offen ist, und stell einen Turm darauf.', 'After each pawn trade check which file is open and put a rook on it.'),
-    missedOutpost: () => t('Suche Felder, die kein gegnerischer Bauer mehr angreifen kann, und bring einen Springer dorthin.', 'Look for squares no enemy pawn can attack any more and bring a knight there.'),
-    missedTrade: () => t('Prüfe bei jedem möglichen Abtausch, ob du damit die beste Figur des Gegners loswirst.', 'For each possible trade check whether it removes the best piece of your opponent.'),
-    weakenedPawns: () => t('Prüfe vor jedem Schlagen mit einem Bauern, ob er danach noch von einem anderen gedeckt werden kann.', 'Before each capture with a pawn check whether another pawn can still protect it afterwards.'),
-    weakenedKing: () => t('Zieh die Bauern vor deinem König nur, wenn du einen konkreten Grund nennen kannst.', 'Move the pawns in front of your king only if you can name a concrete reason.'),
-    development: () => t('Bring in der Eröffnung erst jede Leichtfigur einmal ins Spiel, bevor du eine zweimal ziehst.', 'In the opening bring out each minor piece once before you move one twice.'),
-    kingInCentre: () => t('Rochiere möglichst bis Zug 8.', 'Try to castle by move 8.'),
-    centrePawns: () => t('Prüfe vor jedem Zug eines Zentrumsbauern, was nach dem Schlagen passiert.', 'Before you move a centre pawn check what happens after a capture.'),
-    flankPawns: () => t('Zieh Flügelbauern in der Eröffnung nur mit einem klaren Grund.', 'Move flank pawns in the opening only for a clear reason.'),
-    inBook: () => t('Wiederhole die ersten Züge deiner Eröffnungen, bis sie ohne Nachdenken sitzen.', 'Repeat the first moves of your openings until you know them without thinking.'),
-    afterBook: () => t('Lerne zu jeder Eröffnung auch den Plan danach und nicht nur die Züge.', 'For each opening also learn the plan that follows, not only the moves.'),
   }
   const level = (f: Focus) => (f.difficulty === 'easier' ? t('Einfacher', 'Easier') : 'Normal')
 
@@ -133,6 +81,7 @@
   }
 
   function reason(f: Focus): string {
+    if (plan.aim === 'level') return f.because.map((skill) => SKILL_NAMES[skill]()).join(' · ')
     const parts = f.because.map((skill) => {
       const ratio = profile.current!.skills.find((s) => s.skill === skill)!.ratio!
       return `${nameAs(skill, 'weakness')}, ${compared(ratio)}`
@@ -157,27 +106,7 @@
     days = Number(event.currentTarget.value)
     writeStored('plan-days', days)
   }
-
-  const TOPICS: Record<Topic, () => string> = {
-    tactics: () => t('Taktik', 'Tactics'),
-    endgame: () => t('Endspiel', 'Endgame'),
-    trades: () => t('Abtausch', 'Trades'),
-    strategy: () => t('Strategie', 'Strategy'),
-  }
-  const languageOf = (m: Material) => (m.language === 'both' ? t('Deutsch und Englisch', 'German and English') : m.language === 'de' ? t('Deutsch', 'German') : t('Englisch', 'English'))
 </script>
-
-{#snippet books(list: Material[])}
-  <ul class="material">
-    {#each list as m (m.title)}
-      <li>
-        {#if m.url}<a href={m.url} target="_blank" rel="noreferrer">{m.title}</a>{:else}<strong>{m.title}</strong>{/if}, {m.author}{#if m.published}, {m.published}{/if}
-        <span class="note">{m.topics.map((topic) => TOPICS[topic]()).join(t(' und ', ' and '))} · {languageOf(m)}{m.kind === 'course' ? ` · ${t('kostenlos', 'free')}` : ''}</span>
-        {#if m.topics.some((topic) => readings.includes(topic))}<span class="strength">{t('passt zu deiner Schwäche', 'fits your weakness')}</span>{/if}
-      </li>
-    {/each}
-  </ul>
-{/snippet}
 
 <section aria-labelledby="plan">
   <h2 id="plan">{t('Dein Wochenplan', 'Your weekly plan')}</h2>
@@ -190,12 +119,16 @@
   </div>
 
   {#if plan.focuses.length || plan.habits.length || plan.openings.length || plan.phases.length}
-    <p>{t('Der Plan übt vor allem deine Schwächen:', 'The plan mainly works on your weaknesses:')}</p>
+    <p>
+      {plan.aim === 'level'
+        ? t('Bisher steht keine Schwäche sicher fest. Deshalb übt der Plan, was dich auf das nächste Level bringt:', 'No weakness is certain so far, so the plan works on what takes you to the next level:')
+        : t('Der Plan übt vor allem deine Schwächen:', 'The plan mainly works on your weaknesses:')}
+    </p>
     <ul class="reasons">
       {#each plan.focuses as f (f.theme)}<li><strong>{THEMES[f.theme]()}</strong> <span class="note">{reason(f)}</span></li>{/each}
       {#each plan.phases as p (p)}<li><strong>{SKILL_NAMES[p]()}</strong> <span class="note">{t('bekommt mehr Zeit im Plan', 'gets more time in the plan')}</span></li>{/each}
       {#each plan.openings as o (openingName(o))}<li><strong>{openingName(o)}</strong> <span class="note">{t('in Zugkraft zuerst wiederholen', 'repeat first in Zugkraft')}</span></li>{/each}
-      {#each plan.habits as h (h)}<li><strong>{nameAs(h, 'weakness')}</strong> <span class="note">{HABITS[h]!()}</span></li>{/each}
+      {#each plan.habits as h (h)}<li><strong>{plan.aim === 'level' ? SKILL_NAMES[h]() : nameAs(h, 'weakness')}</strong> <span class="note">{HABITS[h]!()}</span></li>{/each}
     </ul>
   {:else if pending}
     <p class="note">{t('Deine Partien werden noch ausgewertet. Danach passt sich der Plan an.', 'Your games are still being evaluated. The plan adapts afterwards.')}</p>
@@ -251,16 +184,6 @@
     <p class="note">{t('Für eine lange Partie reicht die Zeit pro Tag nicht. Plane mindestens 30 Minuten an jedem Tag ein, dann kommt eine dazu.', 'There is not enough time per day for a long game. With at least 30 minutes on every day one is added.')}</p>
   {/if}
 
-  <h3>{t('Bücher und Kurse', 'Books and courses')}</h3>
-  <p class="note">{t(`Passend zu deiner Stärke. Ein Buch pro Thema reicht. Die Einstufung ist unsere grobe Schätzung.`, 'Suited to your level. One book per topic is enough. The levels are our rough estimate.')}</p>
-  {@render books(firstBooks)}
-  {#if material.length > firstBooks.length}
-    <details class="rest">
-      <summary>{t(`${material.length - firstBooks.length} weitere`, `${material.length - firstBooks.length} more`)}</summary>
-      {@render books(material.filter((m) => !firstBooks.includes(m)))}
-    </details>
-  {/if}
-
   <details>
     <summary>{t('So entsteht der Plan', 'How the plan is made')}</summary>
     <p>
@@ -294,11 +217,8 @@
   .days { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
   .days .card { align-content: start; }
   .days ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.7rem; font-size: 0.9rem; }
-  .material { padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 0.9rem; }
   .days h3 { margin: 0; }
   .start { padding: 0.25rem 0.6rem; margin-top: 0.3rem; }
-  .strength { font-size: 0.85rem; color: var(--good); }
-  section > h3 { margin-top: 1.4rem; }
   a, summary { color: var(--accent); }
   summary { cursor: pointer; }
 </style>

@@ -6,7 +6,7 @@ Finds strengths and weaknesses in your chess games and builds a weekly training 
 
 ## Status
 
-- [x] 1. Import from Lichess, Chess.com and PGN, weighting
+- [x] 1. Import from Lichess, Chess.com, PGN and ChessBase, weighting
 - [x] 2. Stockfish analysis (evaluations from Lichess are reused)
 - [x] 3. Strengths, weaknesses and progress over time
 - [x] 4. Weekly plan with Lichess puzzle settings, books and courses
@@ -29,6 +29,8 @@ Over-the-board games get a minimum share of the result, so that hundreds of onli
 
 In a PGN file sorted by date, a game without a date gets one between its neighbours. Without such neighbours it counts as one year old. Online games exported as PGN are recognised by their `Site` and `Link` tags and keep their online weight.
 
+ChessBase databases are read directly (`src/import/chessbase.ts`), the new format (`.2cbh`, `.2cbg`, `.2lid`) and the classic one (`.cbh`, `.cbg`, `.cbp`, `.cbt`). Only the main line, names, date, event, ratings and result are used. Comments, clock times and archives (`.cbv`) are not read. The formats are not documented. The reader follows [cbvault](https://github.com/itshak/cbvault) and is checked against the move table of [cbh2pgn](https://github.com/harshitpawar64/cbh2pgn), both under the MIT licence. The tests use small databases made for them.
+
 Left out: variants, custom starting positions, unfinished games, games under 4 full moves and Lichess games against the computer.
 
 ## Analysis
@@ -37,12 +39,22 @@ Games without evaluations are analysed by Stockfish in the browser (`public/engi
 
 A move is judged by the winning chances it loses, with the formula of Lichess: 5 points are an inaccuracy, 10 a mistake, 15 a blunder. The list shows the user's own mistakes and blunders per game.
 
-The engine first looks at 25,000 nodes for every position, from the last move to the first, so that it already knows what comes next. Where an own move then seems to lose at least 3 points, it looks at the positions before and after it with 100,000 nodes (`NODES` in `src/state/analysis.svelte.ts`, `src/analysis/analyse.ts`). Results of the first 12 moves are shared between games. Compared with Lichess in 80 blitz and rapid games:
+There are three levels (`LEVELS` in `src/state/analysis.svelte.ts`), level 2 is the default. On it the engine first looks at 25,000 nodes for every position, from the last move to the first, so that it already knows what comes next. Where an own move then seems to lose at least 3 points, it looks at the positions before and after it with 100,000 nodes (`src/analysis/analyse.ts`). Results of the first 12 moves are shared between games. Compared with Lichess in 80 blitz and rapid games:
 
 | Method | Found by both | Only Lichess | Only here | Nodes per move |
 |---|---|---|---|---|
 | 100,000 nodes everywhere | 546 | 128 | 78 | 100,000 |
 | **quick, then close** | **536** | **138** | **71** | **55,000** |
+
+The levels compared in 16 games, looking closely at the moves of both sides:
+
+| Level | Nodes | Found by both | Only Lichess | Only here | Relative time |
+|---|---|---|---|---|---|
+| Quick | 10,000 and 40,000 | 87 | 37 | 19 | 0.45 |
+| **Precise** | **25,000 and 100,000** | **97** | **27** | **21** | **1** |
+| Very precise | 100,000 and 400,000 | 100 | 24 | 13 | 4 |
+
+Each game remembers its level (`depth`). A higher level analyses the games below it again, after those without any analysis, and the old result stays until then. Evaluations from Lichess are never replaced. The time per half move is measured and converted to the other levels, before that it is a rough guess.
 
 How the 100,000 nodes were chosen: compared with the evaluations of Lichess in 48 blitz and rapid games of players rated 1000 to 2000, 2985 moves in total, for moves that lose at least 10 points:
 
@@ -132,6 +144,16 @@ With analysed games of both kinds a table compares them side by side, each with 
 
 ## Type of player
 
+The type says what somebody is good at, not what they like to play (`src/analysis/types.ts`). Seven areas are compared with players of the same rating: opening, tactics, strategy, defence, endgame, winning won games and the clock. The one or two best proven strengths name the type, without any it is an all-rounder. The proven weakness with the most additional mistakes is what to work on.
+
+Openings follow the same idea (`src/analysis/style.ts`):
+
+- The own openings, chosen at least three times in the last twelve months, are judged by the points compared with those expected from both ratings, and by the position after ten moves. It takes at least 20 games and a difference that can hardly be chance.
+- Other openings are only suggested where an own one clearly does badly. The order follows the results in the traits below, never the preferences, then how common they are.
+- A weakness is no reason to avoid its positions. The own opening in which it shows up most often is offered for practice, with the mistakes from exactly these games.
+
+### Preferences
+
 `src/analysis/traits.ts` measures how a game was played, not how well:
 
 | Trait | Measure |
@@ -143,11 +165,11 @@ With analysed games of both kinds a table compares them side by side, each with 
 | Guards or gives material | At least a pawn behind for four half moves in the first 15 moves, without a bad position |
 | Same minor pieces or not | Bishop against knight after 20 moves |
 
-`src/analysis/style.ts` compares each trait with players of the same rating, time control and colour. The unit of the scales is the scatter between players, estimated from 159 players with at least eight games each. The traits that clearly differ choose one of six types, otherwise it is an all-rounder. At least 100 games are needed.
+`src/analysis/style.ts` compares each trait with players of the same rating, time control and colour. The unit of the scales is the scatter between players, estimated from 159 players with at least eight games each. At least 100 games are needed.
 
 The results compare the score with the one expected from both ratings, in games with much and with little of a trait. What everybody gains from a trait is subtracted, because attacking games are won more often anyway.
 
-Openings are suggested by the games they led to for other players, only sound ones with at least 30 games. Style decides, but clear results come first. The openings the player chose at least three times in the last twelve months are ranked by the same measure. This is a rough guide: the differences between openings are small compared with those between games.
+What an opening leads to comes from games of other players, only sound ones with at least 30 games.
 
 `node scripts/style.mjs games.ndjson` computes the values (`src/analysis/style-values.json`) from the same file as above.
 
@@ -183,7 +205,16 @@ The progress is stored in IndexedDB under the moves that lead to the position, s
 - `kingsideAttack` for the own attack, `defensiveMove` for defending the king.
 - Weak endgames choose the Lichess theme of their material, `endgame` if there is none, weak openings come first in Zugkraft. Time trouble, hasty mistakes, wasted wins, the middlegame and the areas of the opening get a habit to practise, at most three at once. The first one is the resolution for the long games.
 - Weaknesses without puzzles on Lichess, for example wrong trades, are practised with the own mistakes of that kind (`src/training/topics.ts`), at most two per week. The longest units go to them. In turn with them comes the most frequent mistake of the middlegame, whether or not others make it as often. Wrong trades are mixed with missed ones, because otherwise the answer would always be not to trade.
-- Books about trades and strategy are only listed if that is a weakness, and then first.
+- Without a proven weakness the plan works on the levers for the next level instead.
+
+### Next level
+
+`src/plan/level.ts` always names up to three levers, with or without a weakness. It compares the own mistakes per game with those of players 200 points stronger, for kinds of mistakes that do not overlap. The own number is pulled towards the typical one if it is uncertain. The largest gap comes first, each with an exercise and a book.
+
+### Books
+
+- For each topic the most suitable title comes first, whatever its language. Alternatives in the chosen language are next, the language is always shown. Trades are only a topic if they are a weakness or a lever.
+- The level is the over-the-board rating: typed in, else the median of the latest ten rated tournament games, else 300 points below the Lichess rating.
 
 Books and courses are kept by hand in `src/plan/material.ts`. Only add titles that were checked with a publisher, shop or library. The levels are rough estimates of this project.
 
@@ -199,4 +230,4 @@ npm run build    # type check and build
 
 `.github/workflows/publish.yml` runs all of this for every pull request. A state of `main` that passes is published on GitHub Pages.
 
-Licence: GPL-3.0-or-later
+Licence: GPL-3.0-or-later. The ChessBase reader contains tables from cbvault, its MIT licence is in `public/cbvault-license.txt`.

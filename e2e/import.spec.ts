@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { classicFiles, classicRecord, stream } from '../tests/chessbase-files'
 
 const year = new Date().getFullYear()
 const MOVES = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6'
@@ -35,6 +36,26 @@ test('imports a PGN file, keeps it after a reload and removes it on request', as
   await page.getByRole('button', { name: 'Entfernen', exact: true }).click()
   await expect(page.locator('tbody tr')).toHaveCount(0)
   await expect(card).toBeVisible()
+})
+
+test('imports a ChessBase database and asks for the files that are missing', async ({ page }) => {
+  // 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6
+  const moves = classicRecord(0, stream(0xff, 0xff, 0xfe, 0xdd, 0x71, 0x2d, 0xf6, 0x90))
+  const game = { white: 0, black: 1, moves, date: [year - 1, 12, 1] as [number, number, number], result: 2 }
+  const files = classicFiles('Partien', { players: [['Muster', 'Anna'], ['Ben', '']], event: 'Club', place: 'Musterstadt', games: [game] }).map((f) => ({
+    name: f.name,
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(f.bytes),
+  }))
+  await page.goto('/')
+  const card = page.getByRole('region', { name: 'Turnierpartien' })
+  await card.locator('input[type=file]').setInputFiles(files.slice(0, 1))
+  await expect(card.getByRole('status')).toContainText('Es fehlt noch: Partien.cbg, Partien.cbp, Partien.cbt')
+  // The first file is remembered
+  await card.locator('input[type=file]').setInputFiles(files.slice(1))
+  await card.getByRole('checkbox', { name: /Muster, Anna/ }).check()
+  await card.getByRole('button', { name: 'Übernehmen' }).click()
+  await expect(card.getByRole('status')).toHaveText('1 neue Partie')
 })
 
 test('loads Lichess games and weighs over-the-board games higher', async ({ page }) => {

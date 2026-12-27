@@ -1,8 +1,11 @@
 <script lang="ts">
   import AccountImport from './components/AccountImport.svelte'
   import AnalysisPanel from './components/AnalysisPanel.svelte'
+  import Books from './components/Books.svelte'
   import Backup from './components/Backup.svelte'
   import Footer from './components/Footer.svelte'
+  import Nav from './components/Nav.svelte'
+  import NextLevel from './components/NextLevel.svelte'
   import Overview from './components/Overview.svelte'
   import PgnImport from './components/PgnImport.svelte'
   import Plan from './components/Plan.svelte'
@@ -21,6 +24,11 @@
     analysis.resume()
   })
 
+  /** The import is folded after the first visit */
+  function show(id: string) {
+    if (id === 'import') importing = true
+  }
+
   // Without games there is nothing else to do
   const empty = $derived(library.loaded && !library.games.length)
   $effect(() => {
@@ -37,6 +45,8 @@
   </div>
 </header>
 
+<div class="page">
+<Nav {show} />
 <main>
   {#if library.storageFailed}
     <p class="bad" role="alert">{t('Dein Browser speichert die Partien nicht. Nach dem Neuladen sind sie weg.', 'Your browser does not store the games. They are gone after a reload.')}</p>
@@ -62,23 +72,30 @@
     <Training />
     <Skills />
     <Style />
+    <NextLevel />
     <Plan />
+    <Books />
     <Overview />
   {/if}
 </main>
+</div>
 
 <Footer />
 
 <style>
-  header { display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem max(1.2rem, calc(50vw - 520px)); border-bottom: 1px solid var(--border); }
+  header { display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem max(1.2rem, calc(50vw - 620px)); border-bottom: 1px solid var(--border); }
   h1 { font-size: 1.2rem; margin: 0; }
   .languages { margin-left: auto; display: flex; gap: 0.2rem; }
   .languages button { padding: 0.25rem 0.6rem; font-size: 0.82rem; background: none; border-color: transparent; color: var(--text-dim); }
   .languages button[aria-pressed='true'] { background: var(--surface-high); color: var(--text); }
-  main { max-width: 1040px; margin: 0 auto; padding: 1.5rem 1.2rem 4rem; display: grid; gap: 2.2rem; }
+  .page { max-width: 1240px; margin: 0 auto; }
+  main { min-width: 0; padding: 1.5rem 1.2rem 4rem; display: grid; gap: 2.2rem; }
   main > :global(*) { min-width: 0; }
   summary { cursor: pointer; }
   summary h2 { display: inline; }
   details[open] > summary { margin-bottom: 0.9rem; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; align-items: start; }
+  @media (min-width: 1000px) {
+    .page { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+  }
 </style>

@@ -19,6 +19,9 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
+/* Room for the bar with the sections, which is on top on small screens */
+html { scroll-padding-top: 4rem; }
+@media (min-width: 1000px) { html { scroll-padding-top: 1.2rem; } }
 h2 { font-size: 1.25rem; margin: 0 0 0.9rem; }
 h3 { font-size: 1rem; margin: 0; }
 p { margin: 0.5rem 0; max-width: 70ch; }

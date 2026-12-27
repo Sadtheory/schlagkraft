@@ -21,7 +21,7 @@ const BOOK_PLIES = 24
 /** The opening is judged by the position after ten moves of both sides */
 const JUDGED_PLY = 19
 /** Scatter of the winning chances there between games, computed by scripts/reference.mjs */
-const DEVIATION = 22.3
+export const DEVIATION = 22.3
 const MIN_GAMES = 8
 const MIN_POINTS = 5
 const MIN_SIGMA = 2.5

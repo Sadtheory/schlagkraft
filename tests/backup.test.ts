@@ -4,7 +4,7 @@ import { newerProgress, readBackup, writeBackup } from '../src/state/backup'
 
 const game: Game = {
   id: 'lichess:a', source: 'lichess', playedAt: 5, color: 'white', opponent: 'x', score: 1, speed: 'rapid', myRating: 1500, moves: ['e4', 'e5', 'Nf3'],
-  clocks: [60, null, 50], control: { base: 60, increment: 0 }, evals: [{ cp: 20 }, null, { mate: 3 }], best: { 2: 'd2d4' }, url: 'https://lichess.org/a',
+  clocks: [60, null, 50], control: { base: 60, increment: 0 }, evals: [{ cp: 20 }, null, { mate: 3 }], best: { 2: 'd2d4' }, depth: 3, url: 'https://lichess.org/a',
 }
 const progress = { id: 'e4 e5', box: 3, due: 100 }
 const written = (over: object = {}, one: object = {}) => JSON.stringify({ ...JSON.parse(writeBackup({ games: [game], progress: [progress], settings: {} })), games: [{ ...game, ...one }], ...over })
@@ -23,6 +23,7 @@ describe('backup', () => {
     ['illegal moves', { moves: ['e4', 'e5', 'Ke3'] }],
     ['an unknown source', { source: 'other' }],
     ['a broken evaluation', { evals: [{ cp: 'x' }] }],
+    ['an unknown precision', { depth: 7 }],
     ['a missing opponent', { opponent: undefined }],
   ])('leaves out a game with %s', (_, one) => {
     expect(readBackup(written({}, one))!.games).toEqual([])

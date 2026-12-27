@@ -102,9 +102,4 @@ for (const { color, openings: names } of Object.values(CHOICES)) {
 }
 writeFileSync(OUT, JSON.stringify({ traits, openings }, null, 1) + '\n')
 
-// As a check: does the type of a player stay the same in two halves of the games?
-const { typeOf } = await load('./src/analysis/style.ts')
-const position = (list) => Object.fromEntries(TRAITS.map((t) => { const v = list.filter((r) => t in r.z).map((r) => r.z[t]); const b = traits[t].between; return [t, v.length ? (mean(v) / b) * (b * b / (b * b + 1 / v.length)) : 0] }))
-const many = Object.values(Object.groupBy(rows, (r) => r.player)).filter((list) => list.length >= 10)
-console.log('types', Object.fromEntries(Object.entries(Object.groupBy(many, (l) => typeOf(position(l)).type)).map(([k, v]) => [k, v.length])))
 console.log(Object.fromEntries(Object.entries(openings).map(([c, o]) => [c, Object.fromEntries(Object.entries(o).map(([n, v]) => [n, Object.values(v.traits).join(' ')]))])))

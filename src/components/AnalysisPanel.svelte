@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { depthOf, type Depth } from '../model/game'
   import { weighGames } from '../model/weights'
   import { analysis } from '../state/analysis.svelte'
   import { locale, plural, t } from '../state/i18n.svelte'
@@ -7,7 +8,8 @@
 
   const now = Date.now()
 
-  const open = $derived(library.games.filter((g) => !g.evals))
+  const open = $derived(library.games.filter((g) => depthOf(g) < analysis.level))
+  const fresh = $derived(open.some((g) => !g.evals))
   const waiting = $derived(open.filter((g) => !analysis.skipped.has(g.id)))
   const done = $derived(library.games.length - open.length)
   const share = $derived.by(() => {
@@ -16,7 +18,20 @@
     return open.length ? 1 - sum(open) / sum(library.games) : 1
   })
   const remaining = $derived(analysis.timeFor(waiting.reduce((sum, g) => sum + g.moves.length, 0)))
-  const failed = $derived(library.games.filter((g) => !g.evals && analysis.skipped.has(g.id)).length)
+  const failed = $derived(open.filter((g) => analysis.skipped.has(g.id)).length)
+
+  const LEVELS: { level: Depth; name: () => string; text: () => string }[] = [
+    { level: 1, name: () => t('Schnell', 'Quick'), text: () => t('für einen ersten Überblick', 'for a first overview') },
+    { level: 2, name: () => t('Genau', 'Precise'), text: () => t('für die meisten richtig', 'right for most players') },
+    { level: 3, name: () => t('Sehr genau', 'Very precise'), text: () => t('sieht auch tief versteckte Fehler', 'also finds deeply hidden mistakes') },
+  ]
+  /** The whole time for each level, only for games that need it */
+  const times = $derived(
+    LEVELS.map(({ level }) => {
+      const plies = library.games.filter((g) => depthOf(g) < level && !analysis.skipped.has(g.id)).reduce((sum, g) => sum + g.moves.length, 0)
+      return plies ? t(`noch etwa ${duration(analysis.timeFor(plies, level))}`, `about ${duration(analysis.timeFor(plies, level))} to go`) : t('fertig', 'done')
+    }),
+  )
 
   // Rounded down, so that 100% really means finished
   const percent = $derived((Math.floor(share * 100) / 100).toLocaleString(locale(), { style: 'percent' }))
@@ -47,6 +62,18 @@
     <div class="bar" role="progressbar" aria-label={t('Analysierter Anteil am Gewicht', 'Analysed share of the weight')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.floor(share * 100)}>
       <span style:width="{share * 100}%"></span>
     </div>
+    <fieldset>
+      <legend>{t('Genauigkeit', 'Precision')}</legend>
+      <div class="levels">
+        {#each LEVELS as { level, name, text }, i (level)}
+          <label class="check">
+            <input type="radio" name="level" value={level} checked={analysis.level === level} onchange={() => analysis.setLevel(level)} />
+            <span><strong>{name()}</strong>, {times[i]}<br /><span class="note">{text()}</span></span>
+          </label>
+        {/each}
+      </div>
+      {#if analysis.msPerPly === null}<p class="note">{t('Die Zeiten sind grob geschätzt. Nach der ersten Partie werden sie an deinen Rechner angepasst.', 'The times are rough estimates. After the first game they are adapted to your computer.')}</p>{/if}
+    </fieldset>
     {#if analysis.engineFailed}
       <p class="bad" role="alert">{t('Stockfish läuft in diesem Browser gerade nicht. Lade die Seite neu oder versuche es noch einmal.', 'Stockfish is not working in this browser right now. Reload the page or try again.')}</p>
     {/if}
@@ -55,16 +82,16 @@
         {#if analysis.running}
           <button type="button" onclick={() => analysis.pause()}>{t('Pause', 'Pause')}</button>
         {:else}
-          <button type="button" class="primary" onclick={() => analysis.start()}>{done ? t('Weiter analysieren', 'Continue analysis') : t('Analyse starten', 'Start analysis')}</button>
+          <button type="button" class="primary" onclick={() => analysis.start()}>{!fresh ? t('Genauer analysieren', 'Analyse more precisely') : done ? t('Weiter analysieren', 'Continue analysis') : t('Analyse starten', 'Start analysis')}</button>
         {/if}
         {#if waiting.length}
           <span class="note">
-            {#if remaining !== null}{t(`Noch etwa ${duration(remaining)}.`, `About ${duration(remaining)} left.`)}
-            {:else if analysis.running}{t('Die Restzeit steht nach der ersten Partie fest.', 'The remaining time is known after the first game.')}{/if}
+            {t(`Noch etwa ${duration(remaining)}.`, `About ${duration(remaining)} left.`)}
           </span>
         {/if}
       </div>
       <p class="note">
+        {#if !fresh}{t('Diese Partien sind schon analysiert, aber weniger genau. Bis zum neuen Ergebnis gilt das alte.', 'These games are already analysed, but less precisely. The old result stays until the new one is there.')}{/if}
         {t(
           'Stockfish rechnet in deinem Browser. Turnierpartien und neue Partien kommen zuerst. Lass die Seite offen. Nach einer Pause geht es an derselben Stelle weiter.',
           'Stockfish runs in your browser. Tournament games and recent games come first. Keep the page open. After a pause it continues where it stopped.',
@@ -79,6 +106,9 @@
 
 <style>
   .row { align-items: center; }
+  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0.6rem; }
+  .levels .check { align-items: start; }
+  .levels input { margin-top: 0.3rem; accent-color: var(--accent); }
   .bar { height: 8px; border-radius: 4px; background: var(--surface-high); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
 </style>

@@ -1,6 +1,7 @@
 // One round of puzzles from the user's own mistakes.
 
 import type { Skill } from '../analysis/skills'
+import type { Color } from '../model/game'
 import { StockfishEngine, type Engine, type Evaluation } from '../engine/uci'
 import { answerTo, taskOf, type Answer, type Task } from '../training/check'
 import { afterAnswer, Round, type Progress, type Puzzle } from '../training/puzzles'
@@ -9,6 +10,13 @@ import { loadProgress, putProgress } from './db'
 
 /** More than in the analysis, because here a single answer has to be right */
 const NODES = 400_000
+
+export interface PracticeOpening {
+  name: string
+  color: Color
+  /** ids of the games */
+  ids: ReadonlySet<string>
+}
 
 export interface TrainingSetup {
   startEngine: () => Promise<Engine>
@@ -30,6 +38,8 @@ export class Training {
   size = $state(0)
   /** null for all kinds of mistakes */
   topic = $state<Skill | null>(null)
+  /** only puzzles from one opening, null for all */
+  opening = $state.raw<PracticeOpening | null>(null)
   /** of the current puzzle, from 1 */
   number = $state(1)
   /** the puzzle was tried on an earlier day */
@@ -68,9 +78,10 @@ export class Training {
     return newer.length
   }
 
-  async start(puzzles: Puzzle[], topic: Skill | null = null): Promise<void> {
+  async start(puzzles: Puzzle[], topic: Skill | null = null, opening: PracticeOpening | null = null): Promise<void> {
     this.close()
     this.topic = topic
+    this.opening = opening
     const run = this.#run
     this.phase = 'loading'
     await this.load()
@@ -137,6 +148,7 @@ export class Training {
     this.task = null
     this.answer = null
     this.topic = null
+    this.opening = null
     this.phase = 'idle'
   }
 

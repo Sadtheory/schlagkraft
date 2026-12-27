@@ -1,4 +1,4 @@
-import { mergeGames, type Game, type Source } from '../model/game'
+import { depthOf, mergeGames, type Depth, type Game, type Source } from '../model/game'
 import type { Analysis } from '../analysis/analyse'
 import { deleteGames, loadGames, putGames, updateGame } from './db'
 
@@ -35,12 +35,12 @@ class Library {
     return run
   }
 
-  /** Adds an analysis made here. Ignored if the game was removed or got evaluations from Lichess meanwhile. */
-  saveAnalysis(id: string, { evals, best }: Analysis): Promise<void> {
+  /** Adds an analysis made here. Ignored if the game was removed or already has one that is at least as precise. */
+  saveAnalysis(id: string, { evals, best }: Analysis, depth: Depth): Promise<void> {
     const run = this.#queue.then(async () => {
       const known = this.games.find((g) => g.id === id)
-      if (!known || known.evals) return
-      const game = { ...known, evals, best }
+      if (!known || depthOf(known) >= depth) return
+      const game = { ...known, evals, best, depth }
       this.games = this.games.map((g) => (g === known ? game : g))
       try {
         await updateGame(game)

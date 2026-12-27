@@ -21,9 +21,11 @@ export function mostFrequent(skills: SkillResult[]): Skill | null {
   return kinds.length ? kinds.reduce((a, b) => (b.count > a.count ? b : a)).skill : null
 }
 
-export function puzzlesAbout(puzzles: Puzzle[], topic: Skill): Puzzle[] {
+/** With `games` only from these */
+export function puzzlesAbout(puzzles: Puzzle[], topic: Skill, games: ReadonlySet<string> | null = null): Puzzle[] {
   const skills = TOGETHER[topic] ?? [topic]
   return puzzles.filter(({ game, error }) => {
+    if (games && !games.has(game.id)) return false
     const seen = observationCache.get(game)
     return seen !== undefined && skills.some((s) => seen[s].events.some((e) => e.ply === error.ply))
   })

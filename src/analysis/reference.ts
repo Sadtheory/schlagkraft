@@ -107,6 +107,11 @@ export function expectedRate(skill: Skill, speed: Speed, rating: number): number
   return Math.exp(fit.base + (fit.slope * (r - 1500)) / 100 + offset)
 }
 
+/** By what factor the rate changes for players who are this many points stronger */
+export function changeOver(skill: Skill, rating: number, points: number): number {
+  return expectedRate(skill, 'rapid', rating + points) / expectedRate(skill, 'rapid', rating)
+}
+
 /**
  * Lichess ratings are higher than others. These are rough averages reported by players, the real
  * difference varies with rating and speed. That matters little, because 100 points change

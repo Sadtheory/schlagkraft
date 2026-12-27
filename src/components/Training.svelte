@@ -6,12 +6,13 @@
   import { puzzlesAbout } from '../training/topics'
   import Board from './Board.svelte'
   import { linkTo, moveNumber, san } from './moves'
-  import { KIND_NAMES, SKILL_NAMES, topicName } from './names'
+  import { KIND_NAMES, openingName, SKILL_NAMES, topicName } from './names'
 
   void training.load()
 
   /** After a round about one topic the next one is about the same */
-  const pool = $derived(training.topic ? puzzlesAbout(puzzles.all, training.topic) : puzzles.all)
+  const pool = $derived(training.topic ? puzzlesAbout(puzzles.all, training.topic, training.opening?.ids) : puzzles.all)
+  const topic = $derived(training.topic && [topicName(training.topic), training.opening && openingName(training.opening)].filter(Boolean).join(', '))
   const counts = $derived(countsOf(pool, training.progress, Date.now()))
   const open = $derived(Math.min(ROUND, counts.fresh + counts.due))
 
@@ -35,7 +36,7 @@
 </script>
 
 {#snippet starter(text: string)}
-  <button type="button" class="primary" disabled={!open || !training.ready} onclick={() => training.start(pool, training.topic)}>{text}</button>
+  <button type="button" class="primary" disabled={!open || !training.ready} onclick={() => training.start(pool, training.topic, training.opening)}>{text}</button>
 {/snippet}
 
 {#if puzzles.all.length}
@@ -50,7 +51,7 @@
         <p>{t('Du siehst Stellungen aus deinen Partien, in denen du einen Fehler gemacht hast. Finde einen besseren Zug.', 'You see positions from your games in which you made a mistake. Find a better move.')}</p>
       {/if}
       <p class="note">
-        {#if training.topic}{topicName(training.topic)}: {/if}{plural(counts.fresh, 'neue Aufgabe', 'neue Aufgaben', 'new puzzle', 'new puzzles')} · {plural(counts.due, 'Wiederholung', 'Wiederholungen', 'repetition', 'repetitions')} {t('fällig', 'due')} · {counts.learned.toLocaleString(locale())} {t('gelernt', 'learned')}
+        {#if training.topic}{topic}: {/if}{plural(counts.fresh, 'neue Aufgabe', 'neue Aufgaben', 'new puzzle', 'new puzzles')} · {plural(counts.due, 'Wiederholung', 'Wiederholungen', 'repetition', 'repetitions')} {t('fällig', 'due')} · {counts.learned.toLocaleString(locale())} {t('gelernt', 'learned')}
       </p>
       {#if open}
         <div class="row">
@@ -93,7 +94,7 @@
           </div>
           {#if task && game && error}
             <p class="note">{context}</p>
-            {#if training.topic}<p class="note">{t('Thema', 'Topic')}: {topicName(training.topic)}</p>{/if}
+            {#if training.topic}<p class="note">{t('Thema', 'Topic')}: {topic}</p>{/if}
             <p>
               {white ? t('Du bist mit Weiß am Zug.', 'You are White and it is your move.') : t('Du bist mit Schwarz am Zug.', 'You are Black and it is your move.')}
               {task.mate ? t('Finde das erzwungene Matt.', 'Find the forced mate.') : t('Finde einen guten Zug.', 'Find a good move.')}

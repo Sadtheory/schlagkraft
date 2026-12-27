@@ -11,7 +11,12 @@ export interface RawGame {
   result: string
   /** taken from the games around it, if the game has no date itself */
   assumedDate?: number
+  /** known without a TimeControl tag */
+  speed?: Speed
 }
+
+/** Marks the place where the moves of a game cannot be read any further. No move looks like this. */
+export const UNREADABLE = '?'
 
 const RESULTS = new Set(['1-0', '0-1', '1/2-1/2', '*'])
 
@@ -211,7 +216,8 @@ export function gamesFromPgn(raw: RawGame[], names: ReadonlySet<string>): { game
   const skipped: Partial<Record<SkipReason, number>> = {}
   const skip = (reason: SkipReason) => (skipped[reason] = (skipped[reason] ?? 0) + 1)
 
-  for (const { tags, moves, clocks, result, assumedDate } of raw) {
+  for (const game of raw) {
+    const { tags, clocks, result, assumedDate } = game
     const isWhite = names.has(tags.White)
     if (isWhite === names.has(tags.Black)) {
       skip('notPlayer')
@@ -225,7 +231,9 @@ export function gamesFromPgn(raw: RawGame[], names: ReadonlySet<string>): { game
       skip('variant')
       continue
     }
-    if (moves.length < MIN_PLIES) {
+    // Read late, because games from a database decode their moves only when asked
+    const { moves } = game
+    if (moves.length < MIN_PLIES && !moves.includes(UNREADABLE)) {
       skip('tooShort')
       continue
     }
@@ -245,7 +253,7 @@ export function gamesFromPgn(raw: RawGame[], names: ReadonlySet<string>): { game
       color,
       opponent: (isWhite ? tags.Black : tags.White) || '?',
       score: result === '1/2-1/2' ? 0.5 : (result === '1-0') === isWhite ? 1 : 0,
-      speed: speedOf(tags.TimeControl),
+      speed: game.speed ?? speedOf(tags.TimeControl),
       myRating: rating(isWhite ? tags.WhiteElo : tags.BlackElo),
       opponentRating: rating(isWhite ? tags.BlackElo : tags.WhiteElo),
       opening: tags.Opening && tags.Opening !== '?' ? tags.Opening : undefined,

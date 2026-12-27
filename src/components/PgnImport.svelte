@@ -1,14 +1,19 @@
 <script lang="ts">
+  import { CHESSBASE_EXTENSIONS, isChessBase, readChessBase } from '../import/chessbase'
   import { assumeDates, decodePgn, gamesFromPgn, parsePgn, playerNames, type RawGame, type SkipReason } from '../import/pgn'
   import { plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { readStored, writeStored } from '../state/stored'
 
   let raw = $state.raw<RawGame[]>([])
+  /** ChessBase files that wait for the others of their database */
+  let waiting = $state.raw<File[]>([])
   let chosen = $state<string[]>([])
   let filter = $state('')
   let busy = $state(false)
   let message = $state<{ ok: boolean; text: () => string } | null>(null)
+
+  const ACCEPT = ['pgn', 'txt', ...CHESSBASE_EXTENSIONS].map((extension) => `.${extension}`).join()
 
   const names = $derived(playerNames(raw))
   // Chosen names stay visible, whatever the filter says
@@ -27,9 +32,29 @@
     const files = [...(input.files ?? [])]
     message = null
     filter = ''
-    raw = (await Promise.all(files.map(async (f) => assumeDates(parsePgn(decodePgn(await f.arrayBuffer())))))).flat()
     // The same file can be chosen again
     input.value = ''
+    const databases = [...waiting, ...files.filter((f) => isChessBase(f.name))]
+    waiting = []
+    try {
+      const fromPgn = await Promise.all(files.filter((f) => !isChessBase(f.name)).map(async (f) => parsePgn(decodePgn(await f.arrayBuffer()))))
+      const found = readChessBase(await Promise.all(databases.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))))
+      if (found.missing.length) {
+        waiting = databases
+        const names = found.missing.join(', ')
+        message = { ok: false, text: () => t(`Es fehlt noch: ${names}. Die Dateien liegen im selben Ordner.`, `Still missing: ${names}. The files are in the same folder.`) }
+        return
+      }
+      if (found.broken.length) {
+        const names = found.broken.join(', ')
+        message = { ok: false, text: () => t(`Nicht lesbar: ${names}. Speichere die Datenbank in ChessBase als PGN und lade diese Datei.`, `Unreadable: ${names}. Save the database as PGN in ChessBase and load that file.`) }
+        return
+      }
+      raw = [...fromPgn, ...found.databases].flatMap(assumeDates)
+    } catch {
+      message = { ok: false, text: () => t('Die Datei lässt sich nicht öffnen. Vielleicht ist sie zu groß.', 'The file cannot be opened. It may be too large.') }
+      return
+    }
     const known = new Set(readStored<string[]>('pgn-names', []))
     chosen = names.filter((n) => known.has(n.name)).map((n) => n.name)
     // A name that is in most of the games is the user. Otherwise they have to choose.
@@ -59,7 +84,7 @@
 </script>
 
 <section class="card" aria-label={t('Turnierpartien', 'Tournament games')}>
-  <h3>{t('Turnierpartien (PGN)', 'Tournament games (PGN)')}</h3>
+  <h3>{t('Turnierpartien (PGN oder ChessBase)', 'Tournament games (PGN or ChessBase)')}</h3>
   {#if names.length}
     <fieldset>
       <legend>{t('Wer bist du?', 'Which player are you?')}</legend>
@@ -78,9 +103,18 @@
   {:else}
     <p class="note">{t('Partien am echten Brett zählen dreifach. Die Datei bleibt in deinem Browser.', 'Over-the-board games count three times. The file stays in your browser.')}</p>
     <label class="file button">
-      {t('PGN-Datei wählen', 'Choose PGN file')}
-      <input type="file" accept=".pgn,.txt" multiple onchange={read} />
+      {t('Dateien wählen', 'Choose files')}
+      <input type="file" accept={ACCEPT} multiple onchange={read} />
     </label>
+    <details>
+      <summary>{t('Welche Dateien brauche ich bei ChessBase?', 'Which files do I need from ChessBase?')}</summary>
+      <p class="note">{t('Eine Datenbank besteht aus mehreren Dateien mit demselben Namen. Wähle sie zusammen aus, mit Strg und Klick.', 'A database consists of several files with the same name. Select them together with Ctrl and click.')}</p>
+      <ul class="note">
+        <li>{t('Neues Format: .2cbh, .2cbg und .2lid', 'New format: .2cbh, .2cbg and .2lid')}</li>
+        <li>{t('Altes Format: .cbh, .cbg, .cbp und .cbt', 'Old format: .cbh, .cbg, .cbp and .cbt')}</li>
+      </ul>
+      <p class="note">{t('Ein Archiv (.cbv) musst du vorher in ChessBase entpacken.', 'Unpack an archive (.cbv) in ChessBase first.')}</p>
+    </details>
     {#if message}<p class={['note', message.ok ? 'good' : 'bad']} role="status">{message.text()}</p>{/if}
   {/if}
 </section>

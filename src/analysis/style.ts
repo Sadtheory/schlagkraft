@@ -1,7 +1,8 @@
-// The type of player: how somebody plays compared with others, where it works, and which openings fit.
+// How somebody plays compared with others, in which games it works, and how the own openings do.
 
 import type { Color, Game, Speed } from '../model/game'
-import { openingOf, type OpeningBook } from './openings'
+import { DEVIATION, openingChances, openingOf, typicalChances, type OpeningBook } from './openings'
+import type { Skill, observe } from './skills'
 import values from './style-values.json'
 import { TRAITS, traitsOf, type Trait } from './traits'
 
@@ -37,28 +38,11 @@ export function deviation(trait: Trait, value: number, rating: number, speed: Sp
   return (value - fit.base - (fit.slope * (r - 1500)) / 100 - offset - (color === 'white' ? fit.white : 0)) / fit.sd
 }
 
-export const TYPES = ['attacker', 'gambler', 'strategist', 'technician', 'counter', 'original'] as const
-export type PlayerType = (typeof TYPES)[number] | 'allrounder'
-
-/** What makes a type. Only the direction counts, the length is normalised. */
-const PROTOTYPES: Record<(typeof TYPES)[number], Partial<Record<Trait, number>>> = {
-  attacker: { attack: 1, advance: 0.7 },
-  gambler: { risk: 1, closed: -0.6, advance: 0.3 },
-  strategist: { closed: 1, keep: 0.7 },
-  technician: { keep: -1, closed: -0.4, attack: -0.3 },
-  counter: { advance: -1, attack: -0.5 },
-  original: { imbalance: 1 },
-}
-
-/** With fewer games almost everybody would look like an all-rounder */
+/** With fewer games almost everybody would look average */
 export const MIN_GAMES = 100
 /** In standard deviations between players. Two thirds of all players are within one. */
 const MARKED = 0.5
 const MIN_SIGMA = 2.5
-/** Below this no type stands out */
-const TYPE_FROM = 0.8
-/** A second type is named if it is nearly as strong */
-const SECOND_FROM = 0.8
 /** Scatter of the score of a game around the expected one */
 const SCORE_SD = 0.46
 /** A smaller difference in points per game is of no use */
@@ -83,12 +67,11 @@ export interface TraitResult {
 
 export interface StyleResult {
   games: number
-  type: PlayerType
-  second: PlayerType | null
   traits: TraitResult[]
-  openings: OpeningAdvice[]
   /** the openings the player currently chooses */
   own: OwnOpening[]
+  /** other openings for every moment where the own one does badly */
+  changes: Change[]
 }
 
 export interface StyleRow {
@@ -97,19 +80,12 @@ export interface StyleRow {
   /** on the scale of Lichess */
   rating: number
   speed: Speed
+  /** the measured skills of this game */
+  seen?: ReturnType<typeof observe>
 }
 
 /** Points expected from the ratings of both players */
 const expectedScore = (game: Game) => (game.myRating && game.opponentRating ? 1 / (1 + 10 ** ((game.opponentRating - game.myRating) / 400)) : null)
-
-export function typeOf(positions: Record<Trait, number>): Pick<StyleResult, 'type' | 'second'> {
-  const scores = TYPES.map((type) => {
-    const parts = Object.entries(PROTOTYPES[type]) as [Trait, number][]
-    return { type, score: parts.reduce((s, [trait, v]) => s + v * positions[trait], 0) / Math.hypot(...parts.map(([, v]) => v)) }
-  }).sort((a, b) => b.score - a.score)
-  if (scores[0].score < TYPE_FROM) return { type: 'allrounder', second: null }
-  return { type: scores[0].type, second: scores[1].score >= Math.max(TYPE_FROM, SECOND_FROM * scores[0].score) ? scores[1].type : null }
-}
 
 export function styleOf(rows: StyleRow[], book: OpeningBook | null): StyleResult | null {
   if (rows.length < MIN_GAMES) return null
@@ -141,9 +117,8 @@ export function styleOf(rows: StyleRow[], book: OpeningBook | null): StyleResult
       gain, better: clear ? (gain > 0 ? 'high' : 'low') : null,
     }
   })
-  const positions = Object.fromEntries(traits.map((r) => [r.trait, r.marked ? r.position : 0])) as Record<Trait, number>
-  const openings = book ? adviceFor(traits, rows, book) : []
-  return { games: rows.length, ...typeOf(positions), traits, openings, own: book ? ownOpenings(rows, book, openings) : [] }
+  const own = book ? ownOpenings(rows, book) : []
+  return { games: rows.length, traits, own, changes: changesFor(own, traits) }
 }
 
 // ---------- Openings ----------
@@ -198,6 +173,17 @@ const YEAR_MS = 365.25 * 86_400_000
 /** Fewer recent games are rather an experiment */
 const MIN_RECENT = 3
 
+/** With fewer games with known ratings nothing is said about an opening */
+const MIN_OPENING_GAMES = 20
+/** Smaller differences of the winning chances after the opening are of no use, in percentage points */
+const MIN_CHANCES = 5
+
+/** A difference of so many points per game is mentioned, even if it may be chance */
+const NOTABLE = 0.1
+
+/** good and bad are only used if it can hardly be chance, unclear stands for a large difference that may be */
+export type OpeningVerdict = 'good' | 'even' | 'unclear' | 'bad' | 'unknown'
+
 /** An opening the player currently chooses */
 export interface OwnOpening {
   slot: Slot
@@ -205,17 +191,55 @@ export interface OwnOpening {
   /** in the last twelve months before the latest game */
   recent: number
   games: number
-  /** share of the points won in all games with it */
-  score: number
-  /** like `OpeningAdvice.fit`, null if it cannot be compared */
-  fit: number | null
+  /** share of the points won and the share expected from both ratings, null without ratings */
+  score: number | null
+  expected: number | null
+  /** winning chances after ten moves compared with others in the same opening, in percentage points */
+  chances: number | null
+  verdict: OpeningVerdict
 }
 
-/** What the player plays at the moment, the best fit first, then those that cannot be compared */
-export function ownOpenings(rows: StyleRow[], book: OpeningBook, advice: OpeningAdvice[]): OwnOpening[] {
+type OwnRows = OwnOpening & { rows: StyleRow[] }
+
+/** Weighted mean and its standard error, if single values scatter by `sd` */
+function meanOf(values: { weight: number; value: number }[], sd: number): { mean: number; error: number } | null {
+  const total = values.reduce((s, v) => s + v.weight, 0)
+  if (!total) return null
+  return { mean: values.reduce((s, v) => s + v.weight * v.value, 0) / total, error: (sd * Math.sqrt(values.reduce((s, v) => s + v.weight ** 2, 0))) / total }
+}
+
+/** 1 if clearly better than expected, -1 if clearly worse, else 0 */
+const signOf = (m: { mean: number; error: number } | null, least: number) => (m && Math.abs(m.mean) >= Math.max(least, MIN_SIGMA * m.error) ? Math.sign(m.mean) : 0)
+
+function judge(own: Pick<OwnOpening, 'slot' | 'name' | 'recent'>, rows: StyleRow[], book: OpeningBook): OwnRows {
+  const rated = rows.flatMap(({ game, weight }) => {
+    const expected = expectedScore(game)
+    return expected === null ? [] : [{ weight, score: game.score, expected }]
+  })
+  const points = meanOf(rated.map((r) => ({ weight: r.weight, value: r.score - r.expected })), SCORE_SD)
+  const chances = meanOf(
+    rows.flatMap(({ game, weight }) => {
+      const reached = openingChances(game)
+      return reached === null ? [] : [{ weight, value: reached - typicalChances(openingOf(game, book) ?? '', game.color) }]
+    }),
+    DEVIATION,
+  )
+  const sum = signOf(points, MIN_GAIN) + signOf(chances, MIN_CHANCES)
+  return {
+    ...own, rows, games: rows.length,
+    score: meanOf(rated.map((r) => ({ weight: r.weight, value: r.score })), 0)?.mean ?? null,
+    expected: meanOf(rated.map((r) => ({ weight: r.weight, value: r.expected })), 0)?.mean ?? null,
+    chances: chances?.mean ?? null,
+    verdict: rated.length < MIN_OPENING_GAMES ? 'unknown' : sum > 0 ? 'good' : sum < 0 ? 'bad' : Math.abs(points!.mean) >= NOTABLE ? 'unclear' : 'even',
+  }
+}
+
+/** What the player chooses at the moment, the most frequent first */
+function currentOpenings(rows: StyleRow[], book: OpeningBook): OwnRows[] {
   const latest = rows.reduce((max, { game }) => Math.max(max, game.playedAt ?? -Infinity), -Infinity)
-  const found = new Map<string, OwnOpening>()
-  for (const { game } of rows) {
+  const found = new Map<string, { slot: Slot; name: string; recent: number; rows: StyleRow[] }>()
+  for (const row of rows) {
+    const { game } = row
     const slot = slotOf(game)
     const opening = openingOf(game, book)
     if (!slot || !opening) continue
@@ -225,58 +249,69 @@ export function ownOpenings(rows: StyleRow[], book: OpeningBook, advice: Opening
     if (!listed && game.color === 'white' && opening.includes('Defense')) continue
     const name = listed ?? opening
     const key = `${slot}|${name}`
-    const own = found.get(key) ?? { slot, name, recent: 0, games: 0, score: 0, fit: advice.find((a) => a.slot === slot && a.name === name)?.fit ?? null }
-    own.games++
-    own.score += game.score
+    const own = found.get(key) ?? { slot, name, recent: 0, rows: [] }
+    own.rows.push(row)
     if (game.playedAt !== null && game.playedAt > latest - YEAR_MS) own.recent++
     found.set(key, own)
   }
   return [...found.values()]
     .filter((o) => o.recent >= MIN_RECENT)
-    .map((o) => ({ ...o, score: o.score / o.games }))
-    .sort((a, b) => (b.fit ?? -Infinity) - (a.fit ?? -Infinity) || b.recent - a.recent)
+    .map(({ rows: own, ...o }) => judge(o, own, book))
+    .sort((a, b) => b.recent - a.recent || b.games - a.games)
 }
 
-export interface OpeningAdvice {
+export const ownOpenings = (rows: StyleRow[], book: OpeningBook): OwnOpening[] => currentOpenings(rows, book).map(({ rows: _, ...own }) => own)
+
+/** An own opening in which a weakness shows up especially often */
+export interface Practice {
   slot: Slot
   name: string
-  /** above 0 it leads to games the player likes, below 0 to others */
-  fit: number
-  /** games of the player with it */
-  played: number
-  /** traits of the opening that suit the player, the strongest first, with the direction */
-  because: { trait: Trait; high: boolean }[]
+  games: number
+  cases: number
+  /** ids of its games */
+  ids: ReadonlySet<string>
+}
+
+/** Fewer cases are no reason to look at an opening */
+const MIN_CASES = 5
+
+/** Where to work on a weakness: the current opening with the most cases per game, null if there are too few */
+export function practiceFor(rows: StyleRow[], book: OpeningBook, skill: Skill): Practice | null {
+  const list = currentOpenings(rows, book)
+    .map(({ slot, name, rows: own }) => ({ slot, name, games: own.length, cases: own.reduce((n, r) => n + (r.seen?.[skill].events.length ?? 0), 0), ids: new Set(own.map((r) => r.game.id)) }))
+    .filter((o) => o.cases >= MIN_CASES)
+  return list.length ? list.reduce((a, b) => (b.cases / b.games > a.cases / a.games ? b : a)) : null
+}
+
+/** Other openings for an own one that does badly */
+export interface Change {
+  slot: Slot
+  name: string
+  instead: { name: string; because: { trait: Trait; high: boolean }[] }[]
 }
 
 /** Mean of a trait has to be this far from zero to be named as a reason, in units of the scatter between games */
 const REASON_FROM = 0.1
+const INSTEAD = 3
 
-/** The style decides, but where the results clearly say something else, they do */
-function wishOf({ position, marked, better }: TraitResult): number {
-  if (better) return (better === 'high' ? 1 : -1) * Math.max(1, Math.abs(position))
-  return marked ? position : 0
-}
-
-export function adviceFor(traits: TraitResult[], rows: StyleRow[], book: OpeningBook): OpeningAdvice[] {
-  const wishes = traits.map((r) => ({ trait: r.trait, wish: wishOf(r) })).filter((w) => w.wish)
-  if (!wishes.length) return []
-  const length = Math.hypot(...wishes.map((w) => w.wish))
-  return SLOTS.flatMap((slot) => {
-    const { color, openings } = CHOICES[slot]
-    return Object.keys(openings)
-      .filter((name) => OPENINGS[color][name])
-      .map((name): OpeningAdvice => {
-        const own = OPENINGS[color][name].traits
-        return {
-          slot, name,
-          fit: wishes.reduce((s, w) => s + w.wish * own[w.trait], 0) / length,
-          played: rows.filter(({ game }) => slotOf(game) === slot && openings[name].includes(openingOf(game, book) ?? '')).length,
-          because: wishes
-            .filter((w) => w.wish * own[w.trait] > 0 && Math.abs(own[w.trait]) >= REASON_FROM)
-            .sort((a, b) => b.wish * own[b.trait] - a.wish * own[a.trait])
-            .map((w) => ({ trait: w.trait, high: w.wish > 0 })),
-        }
-      })
-      .sort((a, b) => b.fit - a.fit)
-  })
+/** Only the results decide, not what the player likes. Without clear results the most common openings come first. */
+export function changesFor(own: OwnOpening[], traits: TraitResult[]): Change[] {
+  const wishes = traits.flatMap(({ trait, better }) => (better ? [{ trait, wish: better === 'high' ? 1 : -1 }] : []))
+  return own
+    .filter((o) => o.verdict === 'bad')
+    .map(({ slot, name }) => {
+      const { color, openings } = CHOICES[slot]
+      const bad = new Set(own.filter((o) => o.slot === slot && o.verdict === 'bad').map((o) => o.name))
+      const instead = Object.keys(openings)
+        .filter((n) => OPENINGS[color][n] && !bad.has(n))
+        .map((n) => {
+          const { games, traits: leadsTo } = OPENINGS[color][n]
+          const fit = wishes.reduce((s, w) => s + w.wish * leadsTo[w.trait], 0)
+          return { name: n, games, fit, because: wishes.filter((w) => w.wish * leadsTo[w.trait] >= REASON_FROM).map((w) => ({ trait: w.trait, high: w.wish > 0 })) }
+        })
+        .sort((a, b) => b.fit - a.fit || b.games - a.games)
+        .slice(0, INSTEAD)
+        .map((o) => ({ name: o.name, because: o.because }))
+      return { slot, name, instead }
+    })
 }

@@ -1,0 +1,83 @@
+<script lang="ts">
+  import { leversOf } from '../plan/level'
+  import { isIn, materialFor, topicFor, type Material, type Topic } from '../plan/material'
+  import { buildPlan } from '../plan/plan'
+  import { language, t } from '../state/i18n.svelte'
+  import { profile } from '../state/profile.svelte'
+
+  const board = $derived(profile.current?.board ?? null)
+  const rating = $derived(profile.ownRating ?? board?.rating ?? 1200)
+  /** An estimate is not exact to the point */
+  const shownRating = $derived(!board ? '' : String(board.from === 'online' ? Math.round(board.rating / 50) * 50 : Math.round(board.rating)))
+  /** Topics of proven weaknesses, then those of the next level */
+  const weak = $derived(profile.current?.skills.some((s) => s.verdict === 'weakness') ? [...new Set(buildPlan(4, 4, profile.current).habits.flatMap((h) => topicFor(h) ?? []))] : [])
+  const levers = $derived([...new Set(leversOf(profile.current).flatMap((l) => l.topic ?? []))])
+  /** One alternative is always visible if the best title is not available in the chosen language */
+  const first = (best: Material, others: Material[]) => (others[0] && !isIn(best, language.current) ? 1 : 0)
+  const suggestions = $derived(materialFor(rating, language.current, [...weak, ...levers]).map((s) => ({ ...s, shown: first(s.best, s.others) })))
+
+  const TOPICS: Record<Topic, () => string> = {
+    tactics: () => t('Taktik', 'Tactics'),
+    endgame: () => t('Endspiel', 'Endgame'),
+    trades: () => t('Abtausch', 'Trades'),
+    strategy: () => t('Strategie', 'Strategy'),
+  }
+  const LANGUAGES = { de: () => t('Deutsch', 'German'), en: () => t('Englisch', 'English') }
+  const languagesOf = (m: Material) => (m.language === 'both' || m.translation ? t('Deutsch und Englisch', 'German and English') : LANGUAGES[m.language]())
+
+  function rate(event: Event & { currentTarget: HTMLInputElement }) {
+    const n = event.currentTarget.valueAsNumber
+    profile.setOwnRating(n >= 100 && n <= 3500 ? Math.round(n) : null)
+    event.currentTarget.value = profile.ownRating === null ? '' : String(profile.ownRating)
+  }
+</script>
+
+{#snippet title(m: Material)}
+  {#if m.url}<a href={m.url} target="_blank" rel="noreferrer">{m.title}</a>{:else}<strong>{m.title}</strong>{/if}, {m.author}{#if m.published}, {m.published}{/if}
+  <span class="language">{languagesOf(m)}</span>
+  {#if m.translation}<br /><span class="note">{m.language === 'en' ? t('Auf Deutsch', 'In German') : t('Auf Englisch', 'In English')}: {m.translation}</span>{/if}
+  {#if m.kind === 'course'}<span class="note">{t('kostenloser Kurs', 'free course')}</span>{/if}
+{/snippet}
+
+<section aria-labelledby="books">
+  <h2 id="books">{t('Bücher und Kurse', 'Books and courses')}</h2>
+  <label>
+    {t('Deine DWZ oder Elo', 'Your national or FIDE rating')}
+    <input type="number" min="100" max="3500" value={profile.ownRating} placeholder={shownRating} onchange={rate} />
+  </label>
+  <p class="note">
+    {#if board?.from === 'games'}{t(`Ohne Eingabe gelten ${shownRating} aus deinen letzten Turnierpartien.`, `Without an entry ${shownRating} from your latest tournament games is used.`)}
+    {:else if board?.from === 'online'}{t(`Ohne Eingabe gelten etwa ${shownRating}, grob geschätzt aus deinen Online-Wertungen. Trag deine echte Wertung ein, dann passen die Bücher besser.`, `Without an entry about ${shownRating} is used, a rough estimate from your online ratings. Enter your real rating for a better choice of books.`)}{/if}
+    {t('Ein Buch pro Thema reicht. Zuerst steht das am besten geeignete, egal in welcher Sprache. Die Einstufung ist unsere Einschätzung.', 'One book per topic is enough. The most suitable one comes first, whatever its language. The choice is our own judgement.')}
+  </p>
+
+  <div class="topics">
+    {#each suggestions as { topic, best, others, shown } (topic)}
+      <div class="card">
+        <h3>{TOPICS[topic]()}
+          {#if weak.includes(topic)}<span class="fits">{t('passt zu deiner Schwäche', 'fits your weakness')}</span>{:else if levers.includes(topic)}<span class="fits">{t('für dein nächstes Level', 'for your next level')}</span>{/if}
+        </h3>
+        <p><span class="note">{t('Am besten geeignet', 'Most suitable')}</span><br />{@render title(best)}</p>
+        {#if shown}<p><span class="note">{isIn(others[0], language.current) ? t('Alternative auf Deutsch', 'Alternative in English') : t('Alternative', 'Alternative')}</span><br />{@render title(others[0])}</p>{/if}
+        {#if others.length > shown}
+          <details>
+            <summary>{t(`${others.length - shown} weitere`, `${others.length - shown} more`)}</summary>
+            <ul>{#each others.slice(shown) as m (m.title)}<li>{@render title(m)}</li>{/each}</ul>
+          </details>
+        {/if}
+      </div>
+    {/each}
+  </div>
+</section>
+
+<style>
+  label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--text-dim); }
+  input { width: 9rem; font-size: 1rem; color: var(--text); }
+  .topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem; margin-top: 1rem; }
+  .card { align-content: start; font-size: 0.93rem; }
+  .fits { font-size: 0.85rem; font-weight: normal; color: var(--good); }
+  .language { font-size: 0.78rem; padding: 0.1rem 0.45rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
+  ul { padding-left: 1.2rem; margin: 0.6rem 0 0; display: grid; gap: 0.5rem; }
+  a, summary { color: var(--accent); }
+  summary { cursor: pointer; }
+</style>

@@ -19,13 +19,14 @@
     <a href={SOURCE} target="_blank" rel="noreferrer">{t('Quelltext', 'Source code')}</a> (GPL 3) ·
     <a href="{SOURCE}/issues" target="_blank" rel="noreferrer">{t('Fehler melden', 'Report a problem')}</a> ·
     <a href="{BASE}engine/README.md" target="_blank">Stockfish</a> ·
-    <a href="{BASE}licenses.md" target="_blank">{t('Lizenzen', 'Licences')}</a>
+    <a href="{BASE}licenses.md" target="_blank">{t('Lizenzen', 'Licences')}</a> ·
+    <a href="{BASE}cbvault-license.txt" target="_blank">{t('ChessBase-Import', 'ChessBase import')}</a>
   </p>
-  <p class="note">{t('Ein privates Projekt, das nicht zu Lichess oder Chess.com gehört.', 'A private project that does not belong to Lichess or Chess.com.')}</p>
+  <p class="note">{t('Ein privates Projekt, das nicht zu Lichess, Chess.com oder ChessBase gehört.', 'A private project that does not belong to Lichess, Chess.com or ChessBase.')}</p>
 </footer>
 
 <style>
-  footer { max-width: 1040px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; border-top: 1px solid var(--border); font-size: 0.9rem; }
+  footer { max-width: 1240px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; border-top: 1px solid var(--border); font-size: 0.9rem; }
   summary { cursor: pointer; }
   a { color: var(--accent); }
 </style>

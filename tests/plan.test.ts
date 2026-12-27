@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import type { OpeningResult } from '../src/analysis/openings'
 import type { Profile, SkillResult, Verdict } from '../src/analysis/profile'
 import { areaOf, type Skill } from '../src/analysis/skills'
-import { MATERIAL, materialFor, topicFor } from '../src/plan/material'
+import { leversOf } from '../src/plan/level'
+import { isIn, MATERIAL, materialFor, topicFor, type Topic } from '../src/plan/material'
 import { buildPlan, focusesOf } from '../src/plan/plan'
 
 const none = { ratio: null, error: Infinity }
 const skill = (name: Skill, ratio: number, verdict: Verdict = 'weakness'): SkillResult => ({
   rate: null, skill: name, area: areaOf(name), ratio, error: 0.1, count: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
 })
-const profile = (skills: SkillResult[], rating: number | null = 1500, openings: OpeningResult[] = []): Profile => ({ games: 50, unrated: 0, mistakes: 0, unnamed: 0, rating, skills, openings })
+const profile = (skills: SkillResult[], rating: number | null = 1500, openings: OpeningResult[] = []): Profile => ({ games: 50, unrated: 0, mistakes: 0, unnamed: 0, rating, board: null, skills, openings })
 const HOURS = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 20, 40]
 const DAYS = [1, 2, 3, 4, 5, 6, 7]
 
@@ -166,30 +167,78 @@ describe('other weaknesses', () => {
 })
 
 describe('material', () => {
+  const titles = (rating: number, language: 'de' | 'en', first: Topic[] = []) => materialFor(rating, language, first).flatMap((s) => [s.best, ...s.others])
+
   it('has something for tactics and endgames in both languages at every level', () => {
-    for (let rating = 700; rating <= 1800; rating += 50) {
+    for (let rating = 700; rating <= 2200; rating += 50) {
       for (const language of ['de', 'en'] as const) {
-        for (const topic of ['tactics', 'endgame'] as const) {
-          expect(materialFor(rating, language).some((m) => m.topics.includes(topic) && (m.language === language || m.language === 'both')), `${rating} ${language} ${topic}`).toBe(true)
-        }
+        const list = titles(rating, language)
+        for (const topic of ['tactics', 'endgame'] as const) expect(list.some((m) => m.topics.includes(topic) && isIn(m, language)), `${rating} ${language} ${topic}`).toBe(true)
       }
     }
   })
 
-  it('lists books about a weakness first and leaves them out otherwise', () => {
+  it('gives a club player no books for beginners', () => {
+    for (const rating of [1500, 1550, 1600]) {
+      const list = titles(rating, 'de').map((m) => m.title)
+      expect(list).not.toContain('Lichess Practice')
+      expect(list).not.toContain('Schach lernen, Stufe 3 Vorausdenken')
+      expect(materialFor(rating, 'de').map((s) => s.best.title)).toEqual(['1001 Chess Exercises for Club Players', 'How to Reassess Your Chess', '100 Endgames You Must Know'])
+    }
+  })
+
+  it('names the best title in any language, and next one in the chosen language', () => {
+    for (let rating = 1400; rating < 2000; rating += 50) {
+      for (const { topic, best, others } of materialFor(rating, 'de', ['trades'])) {
+        expect(isIn(best, 'de') || isIn(others[0], 'de'), `${rating} ${topic}`).toBe(true)
+      }
+      expect(materialFor(rating, 'de').map((s) => s.best)).toEqual(materialFor(rating, 'en').map((s) => s.best))
+    }
+  })
+
+  it('starts with the weak topic, has books about trades only then, and lists no title twice', () => {
     expect([topicFor('knightForBishop'), topicFor('badTrade'), topicFor('badLever'), topicFor('hasty')]).toEqual(['trades', 'trades', 'strategy', null])
-    expect(materialFor(1450, 'de').some((m) => m.topics.includes('trades'))).toBe(false)
-    for (const language of ['de', 'en'] as const) {
-      for (let rating = 1300; rating <= 1900; rating += 50) {
-        const [first] = materialFor(rating, language, ['trades'])
-        expect(first.topics, `${rating} ${language}`).toContain('trades')
-        expect(first.language).toBe(language)
-      }
-    }
+    expect(materialFor(1550, 'de').map((s) => s.topic)).toEqual(['tactics', 'strategy', 'endgame'])
+    expect(materialFor(1550, 'de', ['trades'])[0].topic).toBe('trades')
+    const all = titles(1750, 'de', ['trades', 'strategy'])
+    expect(new Set(all).size).toBe(all.length)
+    expect(new Set(MATERIAL.map((m) => m.title)).size).toBe(MATERIAL.length)
+  })
+})
+
+describe('next level', () => {
+  const typical = (name: Skill, count: number, ratio = 1): SkillResult => ({ ...skill(name, ratio, 'typical'), count })
+
+  it('finds the largest gap to stronger players without any weakness', () => {
+    const p = profile([typical('midMaterial', 40), typical('midPin', 2), typical('opening', 60), typical('badTrade', 10, 0.9)])
+    const levers = leversOf(p)
+    expect(levers.map((l) => l.skill)).toEqual(['opening', 'midMaterial', 'midPin'])
+    for (const l of levers) expect(l.own).toBeGreaterThan(l.next)
+    expect(levers[0].own).toBeCloseTo(12)
   })
 
-  it('lists the chosen language first and no title twice', () => {
-    expect(materialFor(1450, 'en').findIndex((m) => m.language === 'de')).toBeGreaterThan(materialFor(1450, 'en').findIndex((m) => m.language === 'en'))
-    expect(new Set(MATERIAL.map((m) => m.title)).size).toBe(MATERIAL.length)
+  it('names the most frequent mistake to somebody who is ahead everywhere', () => {
+    expect(leversOf(profile([typical('midMaterial', 10, 0.4), typical('opening', 20, 0.5)])).map((l) => l.skill)).toEqual(['opening'])
+  })
+
+  it('trusts an uncertain number less', () => {
+    const own = (error: number) => leversOf(profile([{ ...typical('badTrade', 16, 1.6), error }]))[0].own
+    expect(own(0.05)).toBeGreaterThan(own(0.4))
+  })
+
+  it('counts groups and their parts only once, and stays silent without games', () => {
+    expect(leversOf(profile([typical('middlegame', 100), typical('tacticalMistake', 60), typical('midAllowed', 30)]))).toEqual([])
+    expect(leversOf(null)).toEqual([])
+    expect(leversOf(profile([typical('opening', 60)], null))).toEqual([])
+  })
+
+  it('fills the plan as long as no weakness is certain', () => {
+    const p = profile([typical('midMaterial', 40), typical('badTrade', 20, 1.2)])
+    const plan = buildPlan(5, 4, p)
+    expect(plan.aim).toBe('level')
+    expect(plan.focuses.map((f) => f.theme)).toEqual(['hangingPiece'])
+    expect(plan.habits).toEqual(['badTrade'])
+    expect(buildPlan(5, 4, profile([...p.skills, skill('missedFork', 2)])).focuses.map((f) => f.theme)).toEqual(['fork'])
+    expect(buildPlan(5, 4, null).aim).toBeNull()
   })
 })
