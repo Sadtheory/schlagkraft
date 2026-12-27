@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { afterRaise, beforeRaise } from '../analysis/reference'
   import { leversOf, STEP, type Lever } from '../plan/level'
   import { materialFor } from '../plan/material'
   import { focusesOf } from '../plan/plan'
@@ -15,7 +16,7 @@
   const levers = $derived(leversOf(result))
   const board = $derived(result?.board?.rating ?? null)
   const rounded = (n: number) => (Math.round(n / 50) * 50).toLocaleString('en', { useGrouping: false })
-  const goal = $derived(board === null ? '' : rounded(board + STEP))
+  const goal = $derived(board === null ? '' : rounded(afterRaise(beforeRaise(board) + STEP)))
   const topics = $derived([...new Set(levers.flatMap((l) => l.topic ?? []))])
   const books = $derived(board === null ? [] : materialFor(board, language.current, topics))
 
@@ -74,7 +75,7 @@
         </li>
       {/each}
     </ol>
-    <p class="note">{t(`Verglichen wird mit den Fehlerraten von Spielern, die ${STEP} Punkte stärker sind. Das zeigt, wo sich Üben am meisten lohnt. Eine Garantie für Punkte ist es nicht.`, `The comparison uses the mistake rates of players who are ${STEP} points stronger. It shows where practice pays off most. It is no guarantee for points.`)}</p>
+    <p class="note">{t(`Verglichen wird mit den Fehlerraten von Spielern, die auf Lichess ${STEP} Punkte stärker sind. Am Brett ist der Abstand seit der DWZ-Anhebung 2026 kleiner. Das zeigt, wo sich Üben am meisten lohnt. Eine Garantie für Punkte ist es nicht.`, `The comparison uses the mistake rates of players who are ${STEP} points stronger on Lichess. Over the board the distance is smaller since the ratings were raised. It shows where practice pays off most. It is no guarantee for points.`)}</p>
   {/if}
 </section>
 

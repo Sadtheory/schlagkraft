@@ -266,7 +266,7 @@
     {#if profile.busy}<p class="note" role="status">{t('Deine Partien werden ausgewertet …', 'Evaluating your games …')}</p>{/if}
     {#if result?.unrated}
       <label class="rating">
-        {t(`${plural(result.unrated, 'Partie hat', 'Partien haben', '', '')} keine Wertung. Deine DWZ oder Elo:`, `${plural(result.unrated, '', '', 'game has', 'games have')} no rating. Your national or FIDE rating:`)}
+        {t(`${plural(result.unrated, 'Partie hat', 'Partien haben', '', '')} keine Wertung. Deine heutige DWZ oder Elo:`, `${plural(result.unrated, '', '', 'game has', 'games have')} no rating. Your current national or FIDE rating:`)}
         <input type="number" min="100" max="3500" value={profile.ownRating} onchange={rate} />
       </label>
     {/if}

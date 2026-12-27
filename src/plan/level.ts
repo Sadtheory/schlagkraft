@@ -5,7 +5,7 @@ import { changeOver } from '../analysis/reference'
 import type { Skill } from '../analysis/skills'
 import type { Topic } from './material'
 
-/** Points of the next level above the own rating */
+/** Points of the next level above the own rating, on Lichess */
 export const STEP = 200
 const MAX_LEVERS = 3
 

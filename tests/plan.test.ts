@@ -170,7 +170,7 @@ describe('material', () => {
   const titles = (rating: number, language: 'de' | 'en', first: Topic[] = []) => materialFor(rating, language, first).flatMap((s) => [s.best, ...s.others])
 
   it('has something for tactics and endgames in both languages at every level', () => {
-    for (let rating = 700; rating <= 2200; rating += 50) {
+    for (let rating = 1100; rating <= 2250; rating += 50) {
       for (const language of ['de', 'en'] as const) {
         const list = titles(rating, language)
         for (const topic of ['tactics', 'endgame'] as const) expect(list.some((m) => m.topics.includes(topic) && isIn(m, language)), `${rating} ${language} ${topic}`).toBe(true)
@@ -179,7 +179,7 @@ describe('material', () => {
   })
 
   it('gives a club player no books for beginners', () => {
-    for (const rating of [1500, 1550, 1600]) {
+    for (const rating of [1730, 1750, 1790]) {
       const list = titles(rating, 'de').map((m) => m.title)
       expect(list).not.toContain('Lichess Practice')
       expect(list).not.toContain('Schach lernen, Stufe 3 Vorausdenken')
@@ -188,8 +188,8 @@ describe('material', () => {
   })
 
   it('names the best title in any language, and next one in the chosen language', () => {
-    for (let rating = 1400; rating < 2000; rating += 50) {
-      for (const { topic, best, others } of materialFor(rating, 'de', ['trades'])) {
+    for (let rating = 1660; rating < 2040; rating += 20) {
+      for (const { topic, best, others } of materialFor(rating, 'de')) {
         expect(isIn(best, 'de') || isIn(others[0], 'de'), `${rating} ${topic}`).toBe(true)
       }
       expect(materialFor(rating, 'de').map((s) => s.best)).toEqual(materialFor(rating, 'en').map((s) => s.best))
@@ -198,11 +198,12 @@ describe('material', () => {
 
   it('starts with the weak topic, has books about trades only then, and lists no title twice', () => {
     expect([topicFor('knightForBishop'), topicFor('badTrade'), topicFor('badLever'), topicFor('hasty')]).toEqual(['trades', 'trades', 'strategy', null])
-    expect(materialFor(1550, 'de').map((s) => s.topic)).toEqual(['tactics', 'strategy', 'endgame'])
-    expect(materialFor(1550, 'de', ['trades'])[0].topic).toBe('trades')
-    const all = titles(1750, 'de', ['trades', 'strategy'])
+    expect(materialFor(1750, 'de').map((s) => s.topic)).toEqual(['tactics', 'strategy', 'endgame'])
+    expect(materialFor(1750, 'de', ['trades'])[0].topic).toBe('trades')
+    const all = titles(1880, 'de', ['trades', 'strategy'])
     expect(new Set(all).size).toBe(all.length)
     expect(new Set(MATERIAL.map((m) => m.title)).size).toBe(MATERIAL.length)
+    for (const m of MATERIAL) for (const r of m.reviews ?? []) expect(r.url).toMatch(/^https:/)
   })
 })
 

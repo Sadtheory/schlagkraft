@@ -128,7 +128,7 @@ The rates are compared with players of the same rating and time control (`src/an
 node scripts/reference.mjs games.ndjson
 ```
 
-Known limits of the comparison: Ratings from elsewhere are moved to the Lichess scale. For Chess.com the offset comes from the player's own ratings on both sites, with the same time control in the same half year, and is pulled towards the rough average of +200 (`ownOffsets`). Over the board it is always +300: that rating already contains nerves or more care, so the comparison is with players who are as strong there. Over-the-board games are compared with classical games on Lichess. The reference games are those that somebody had analysed, not a random sample.
+Known limits of the comparison: Ratings from elsewhere are moved to the Lichess scale. For Chess.com the offset comes from the player's own ratings on both sites, with the same time control in the same half year, and is pulled towards the rough average of +200 (`ownOffsets`). Over the board it is always +300 on the scale before the raises (see below): that rating already contains nerves or more care, so the comparison is with players who are as strong there. Over-the-board games are compared with classical games on Lichess. The reference games are those that somebody had analysed, not a random sample.
 
 A strength or weakness needs a difference of at least a quarter and 2.5 standard errors (`src/analysis/profile.ts`). With too few typical cases to expect, at least about six, the page says how many games are missing. Progress compares the last three months with the time before, against one fixed rating, so that a rising rating does not hide it.
 
@@ -141,6 +141,12 @@ The page has five topics: tactics, opening, middlegame, endgame, time and advant
 ### Over the board and online
 
 With analysed games of both kinds a table compares them side by side, each with players of the same strength. A switch limits the whole section to one kind. Both parts share the scales (`only` in `buildProfile`).
+
+### Raised ratings
+
+Lower ratings over the board were raised once without anybody becoming stronger: by [FIDE](https://handbook.fide.com/chapter/B022024) on 1 March 2024 (+40% of the distance to 2000) and by the [German federation](https://www.schachbund.de/news/informationen-zur-einfuehrung-des-wertungsportals-und-der-anpassung-der-dwz.html) on 8 June 2026 (below 1000 +400, up to 2110 0.64 × old + 760). Both formulas differ by at most 40 points from 1000 on, so the German one stands for both (`afterRaise`, `beforeRaise`).
+
+Inside, everything is on the old scale: the offset to Lichess and the levels of the books. Ratings of games are converted by their date. Between the two dates a file does not say whether a rating is from FIDE or German, so the middle is taken, except below 1400, where FIDE has none. Ratings that are typed in or shown are those of today.
 
 ## Type of player
 
@@ -214,9 +220,9 @@ The progress is stored in IndexedDB under the moves that lead to the position, s
 ### Books
 
 - For each topic the most suitable title comes first, whatever its language. Alternatives in the chosen language are next, the language is always shown. Trades are only a topic if they are a weakness or a lever.
-- The level is the over-the-board rating: typed in, else the median of the latest ten rated tournament games, else 300 points below the Lichess rating.
+- The level is the current over-the-board rating: typed in, else the median of the latest ten rated tournament games, else 300 points below the Lichess rating, converted to the scale of today.
 
-Books and courses are kept by hand in `src/plan/material.ts`. Only add titles that were checked with a publisher, shop or library. The levels are rough estimates of this project.
+Books and courses are kept by hand in `src/plan/material.ts`. Only add titles that were checked with a publisher, shop or library. Levels and order follow reviews and lists of coaches (`reviews`, with what they state in the comments). Without any the page says that the level is only an estimate.
 
 ## Development
 

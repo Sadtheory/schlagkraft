@@ -2,7 +2,7 @@
 
 import type { Game, Speed } from '../model/game'
 import { baseWeight, weighGames } from '../model/weights'
-import { chanceOfAny, dispersionOf, expectedRate, median, ownOffsets, toBoard, toLichess } from './reference'
+import { afterRaise, beforeRaise, chanceOfAny, dispersionOf, expectedRate, median, oldRating, ownOffsets, toBoard, toLichess } from './reference'
 import { openingResults, type OpeningBook, type OpeningResult } from './openings'
 import { areaOf, MORE_IS_BETTER, observe, parentOf, SKILLS, type Area, type Skill } from './skills'
 import { practiceFor, styleOf, type Practice, type StyleResult } from './style'
@@ -88,7 +88,7 @@ export interface Profile {
   totals: Totals
   /** current rating on the scale of Lichess, null if unknown */
   rating: number | null
-  /** over-the-board rating for choosing books: typed in, from the latest rated games over the board, or estimated from online games */
+  /** over-the-board rating of today for choosing books: typed in, from the latest rated games over the board, or estimated from online games */
   board: { rating: number; from: 'own' | 'games' | 'online' } | null
   /** what Chess.com ratings are raised by, and from how many own games on both sites, 0 for the average */
   chesscom: { offset: number; common: number }
@@ -200,7 +200,7 @@ const monthStart = (ms: number) => {
 }
 
 /**
- * `ownRating` is used for games without a rating, on the scale of over-the-board ratings.
+ * `ownRating` is used for games without a rating, a current over-the-board rating.
  * Without it the typical rating of the other games is taken.
  * With `only` a part of the games is evaluated. The scales still come from all of them.
  */
@@ -209,11 +209,12 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
   const rated = analysed.filter((g) => g.myRating)
   const { offsets, common } = ownOffsets(all)
   const known = all.filter((g) => g.evals && g.myRating)
-  const fallback = ownRating ? toLichess(ownRating, 'otb') : known.length ? median(known.map((g) => toLichess(g.myRating!, g.source, offsets))) : null
+  const lichess = (g: Game) => toLichess(g.source === 'otb' ? oldRating(g.myRating!, g.playedAt) : g.myRating!, g.source, offsets)
+  const fallback = ownRating ? toLichess(beforeRaise(ownRating), 'otb') : known.length ? median(known.map(lichess)) : null
   // Weights come from all games, so that the picture does not shift while the analysis is running
   const weights = weighGames(all, now)
   const rows: Row[] = analysed.flatMap((game) => {
-    const rating = game.myRating ? toLichess(game.myRating, game.source, offsets) : fallback
+    const rating = game.myRating ? lichess(game) : fallback
     return rating === null ? [] : [{ game, weight: weights.get(game.id)!, rating, seen: observe(game, book), speed: speedOf(game) }]
   })
 
@@ -272,7 +273,7 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
     }
   })
   const latest = all.filter((g) => g.source === 'otb' && g.myRating && g.playedAt !== null).sort((a, b) => b.playedAt! - a.playedAt!).slice(0, BOARD_GAMES)
-  const board: Profile['board'] = ownRating ? { rating: ownRating, from: 'own' } : latest.length ? { rating: median(latest.map((g) => g.myRating!)), from: 'games' } : current.length ? { rating: toBoard(today), from: 'online' } : null
+  const board: Profile['board'] = ownRating ? { rating: ownRating, from: 'own' } : latest.length ? { rating: afterRaise(median(latest.map((g) => oldRating(g.myRating!, g.playedAt)))), from: 'games' } : current.length ? { rating: toBoard(today), from: 'online' } : null
   let player: Player | null = null
   if (style) {
     const areas = TYPES.map((type): AreaResult => {

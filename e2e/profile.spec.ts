@@ -112,8 +112,9 @@ test('shows what the player is good at, what to work on and how they play', asyn
   await expect(style.locator('.traits > li')).toHaveCount(6)
   // The test games end after ten moves
   await expect(style).toContainText('Dafür reichen deine Partien noch nicht.')
+  // The engine checks the puzzle first
   await style.getByRole('button', { name: /Aufgabe/ }).first().click()
-  await expect(page.getByRole('region', { name: 'Deine Fehler als Aufgaben' })).toContainText('Thema: Figur eingestellt')
+  await expect(page.getByRole('region', { name: 'Deine Fehler als Aufgaben' })).toContainText('Thema: Figur eingestellt', { timeout: 20_000 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
 
@@ -225,15 +226,16 @@ test('shows the next level without any weakness, and books for the rating that i
   await card.getByRole('button', { name: 'Partien laden' }).click()
 
   const level = page.getByRole('region', { name: 'Dein nächstes Level' })
-  await expect(level).toContainText('Von etwa 1200 auf 1400')
+  await expect(level).toContainText('Von etwa 1550 auf 1650')
   await expect(level).toContainText('Größter Hebel')
 
   const books = page.getByRole('region', { name: 'Bücher und Kurse' })
   await expect(books).toContainText('grob geschätzt aus deinen Online-Wertungen')
-  await books.getByLabel('Deine DWZ oder Elo').fill('1550')
-  await books.getByLabel('Deine DWZ oder Elo').blur()
-  await expect(level).toContainText('Von etwa 1550 auf 1750')
+  await books.getByLabel('Deine heutige DWZ oder Elo').fill('1778')
+  await books.getByLabel('Deine heutige DWZ oder Elo').blur()
+  await expect(level).toContainText('Von etwa 1800 auf 1900')
   await expect(books).toContainText('1001 Chess Exercises for Club Players')
+  await expect(books).toContainText('entspricht deine heutige dort etwa 1590')
   await expect(books).toContainText('Alternative auf Deutsch')
   await expect(books).toContainText('100 Endspiele, die Sie kennen müssen')
   await expect(books).not.toContainText('Stufe 3')

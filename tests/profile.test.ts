@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildProfile, trendOf, verdictOf, type SkillResult } from '../src/analysis/profile'
-import { expectedRate, ownOffsets, toLichess } from '../src/analysis/reference'
+import { afterRaise, beforeRaise, expectedRate, oldRating, ownOffsets, toLichess } from '../src/analysis/reference'
 import { SKILLS } from '../src/analysis/skills'
 import type { Game } from '../src/model/game'
 
@@ -160,10 +160,37 @@ describe('board rating', () => {
 
   it('prefers the typed in rating, then the latest tournament games, then the online rating', () => {
     const old = many(30, 0, { source: 'otb', myRating: 1300, playedAt: NOW - 2000 * DAY })
-    const late = many(10, 0, { source: 'otb', myRating: 1560, playedAt: NOW - 900 * DAY })
+    const late = many(10, 0, { source: 'otb', myRating: 1560, playedAt: NOW - 1200 * DAY })
     expect(board([...online, ...old, ...late], 1600)).toEqual({ rating: 1600, from: 'own' })
-    expect(board([...online, ...old, ...late])).toEqual({ rating: 1560, from: 'games' })
-    expect(board(online)).toEqual({ rating: 1400, from: 'online' })
+    expect(board([...online, ...old, ...late])).toEqual({ rating: afterRaise(1560), from: 'games' })
+    expect(board(online)).toEqual({ rating: 1656, from: 'online' })
     expect(board([])).toBeNull()
+  })
+})
+
+describe('raised ratings', () => {
+  it('follows the examples of the German federation, both ways and without a gap', () => {
+    expect([1200, 1600, 2000, 2150].map((r) => Math.round(afterRaise(r)))).toEqual([1528, 1784, 2040, 2150])
+    expect(afterRaise(900)).toBe(1300)
+    expect(Math.round(afterRaise(1559))).toBe(1758)
+    expect(Math.round(beforeRaise(1778))).toBe(1591)
+    for (let old = 700; old < 2400; old += 10) {
+      expect(beforeRaise(afterRaise(old))).toBeCloseTo(old, -0.5)
+      expect(afterRaise(old + 10)).toBeGreaterThan(afterRaise(old))
+    }
+  })
+
+  it('reads the rating of a game by its date', () => {
+    const at = (year: number, month: number) => new Date(year, month - 1, 15).getTime()
+    expect(oldRating(1550, at(2023, 5))).toBe(1550)
+    expect(oldRating(1550, null)).toBe(1550)
+    expect(oldRating(1784, at(2026, 9))).toBeCloseTo(1600)
+    expect(oldRating(1784, at(2025, 3))).toBeCloseTo(1692)
+    expect(oldRating(1300, at(2025, 3))).toBe(1300)
+  })
+
+  it('judges the same player the same before and after', () => {
+    const games = (year: number, myRating: number) => many(30, 6, { source: 'otb', myRating, playedAt: new Date(year, 9, 1).getTime() })
+    expect(hung(games(2026, 1784)).ratio).toBeCloseTo(hung(games(2023, 1600)).ratio!)
   })
 })

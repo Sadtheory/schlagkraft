@@ -119,13 +119,41 @@ export function changeOver(skill: Skill, rating: number, points: number): number
  */
 const OFFSET: Record<Source, number> = { lichess: 0, chesscom: 200, otb: 300 }
 
+/** An over-the-board rating is expected on the scale before the raises, see `beforeRaise` */
 export function toLichess(rating: number, source: Source, offsets: Record<Source, number> = OFFSET): number {
   return rating + offsets[source]
 }
 
-/** The other way round */
+/** The other way round, as a rating of today */
 export function toBoard(lichess: number): number {
-  return lichess - OFFSET.otb
+  return afterRaise(lichess - OFFSET.otb)
+}
+
+/**
+ * Lower ratings over the board were raised once, although nobody became stronger: by FIDE on 1 March 2024
+ * (+40% of the distance to 2000) and by the German federation on 8 June 2026 (0.64 * old + 760 from 1000 to 2110,
+ * +400 below). Both give almost the same, so the German formula stands for both.
+ */
+const FIDE_RAISE = new Date(2024, 2, 1).getTime()
+const DWZ_RAISE = new Date(2026, 5, 8).getTime()
+const UNCHANGED_FROM = 2110
+/** FIDE has no lower ratings since its raise */
+const FIDE_FLOOR = 1400
+
+export function afterRaise(old: number): number {
+  return old < 1000 ? old + 400 : Math.max(old, 0.64 * old + 760)
+}
+
+export function beforeRaise(today: number): number {
+  return today < 1400 ? today - 400 : today >= UNCHANGED_FROM ? today : (today - 760) / 0.64
+}
+
+/** The rating of a game over the board on the old scale, whenever it was played */
+export function oldRating(rating: number, playedAt: number | null): number {
+  if (playedAt === null || playedAt < FIDE_RAISE) return rating
+  if (playedAt >= DWZ_RAISE) return beforeRaise(rating)
+  // In between only FIDE had raised, and a file does not say whose rating it is. The middle is never far off.
+  return rating < FIDE_FLOOR ? rating : (rating + beforeRaise(rating)) / 2
 }
 
 /** New accounts start with a rating that says little */
