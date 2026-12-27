@@ -31,21 +31,19 @@ export function gameWeight(game: Game, now: number): number {
   return baseWeight(game) * ageFactor(game.playedAt, now)
 }
 
-/** Share of the result that enough recent over-the-board games get at least */
-export const OTB_MIN_SHARE = 0.6
-/** Needed for the full minimum share: this many games ... */
-export const OTB_FULL_COUNT = 10
-/** ... whose age factors add up to this. Ten games spread over the last year just reach it. */
-export const OTB_FULL_FRESHNESS = 5
+/** The minimum share of over-the-board games comes closer and closer to this ... */
+export const OTB_LIMIT = 0.8
+/** ... and has reached half of it with this many games of today. Older games count as parts of one. */
+export const OTB_HALF_COUNT = 12
 
 /**
- * Minimum share for over-the-board games. It grows with their number, so that a handful of
- * games does not decide the result, and shrinks with age, so that old form does not either.
+ * Minimum share for over-the-board games. It grows slowly with their number, so that a single tournament
+ * does not decide the result, and shrinks with age, so that old form does not either.
+ * Games of today: 7 give 29%, 20 give 50%, 37 give 60%.
  */
 export function otbMinShare(games: Game[], now: number): number {
-  const otb = games.filter((g) => g.source === 'otb')
-  const freshness = otb.reduce((sum, g) => sum + ageFactor(g.playedAt, now), 0)
-  return OTB_MIN_SHARE * Math.min(1, otb.length / OTB_FULL_COUNT, freshness / OTB_FULL_FRESHNESS)
+  const fresh = games.reduce((sum, g) => sum + (g.source === 'otb' ? ageFactor(g.playedAt, now) : 0), 0)
+  return (OTB_LIMIT * fresh) / (fresh + OTB_HALF_COUNT)
 }
 
 /** Weights of all games by id. Over-the-board games are raised together if they fall below their minimum share. */

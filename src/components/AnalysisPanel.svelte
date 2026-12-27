@@ -38,7 +38,7 @@
   const times = $derived(
     LEVELS.map(({ level }) => {
       const plies = library.games.filter((g) => depthOf(g) < level && !analysis.skipped.has(g.id)).reduce((sum, g) => sum + g.moves.length, 0)
-      return plies ? t(`noch etwa ${duration(analysis.timeFor(plies, level))}`, `about ${duration(analysis.timeFor(plies, level))} to go`) : t('fertig', 'done')
+      return plies ? t(`noch etwa ${duration(analysis.timeFor(plies, level))}`, `about ${duration(analysis.timeFor(plies, level))} to go`) : ''
     }),
   )
 
@@ -77,7 +77,7 @@
         {#each LEVELS as { level, name, text }, i (level)}
           <label class="check">
             <input type="radio" name="level" value={level} checked={analysis.level === level} onchange={() => analysis.setLevel(level)} />
-            <span><strong>{name()}</strong>, {times[i]}<br /><span class="note">{text()}</span></span>
+            <span><strong>{name()}</strong>{times[i] && `, ${times[i]}`}<br /><span class="note">{text()}</span></span>
           </label>
         {/each}
       </div>

@@ -14,7 +14,7 @@ export interface OwnBook {
   planned: boolean
 }
 
-export const TOPICS: Topic[] = ['tactics', 'strategy', 'trades', 'endgame', 'openings']
+export const TOPICS: Topic[] = ['tactics', 'strategy', 'trades', 'endgame', 'openings', 'practice']
 export const MAX_PAGE = 5000
 export const MAX_TITLE = 150
 const MAX_BOOKS = 200

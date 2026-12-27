@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OpeningResult } from '../src/analysis/openings'
 import type { Profile, SkillResult, Verdict } from '../src/analysis/profile'
-import { areaOf, type Skill } from '../src/analysis/skills'
+import { areaOf, SKILLS, type Skill } from '../src/analysis/skills'
 import { leversOf } from '../src/plan/level'
 import { isIn, MATERIAL, materialFor, topicFor, type Topic } from '../src/plan/material'
 import { buildPlan, focusesOf } from '../src/plan/plan'
@@ -183,30 +183,65 @@ describe('material', () => {
       const list = titles(rating, 'de').map((m) => m.title)
       expect(list).not.toContain('Lichess Practice')
       expect(list).not.toContain('Schach lernen, Stufe 3 Vorausdenken')
-      expect(materialFor(rating, 'de').map((s) => s.best.title)).toEqual(['1001 Chess Exercises for Club Players', 'How to Reassess Your Chess', '100 Endgames You Must Know'])
+      expect(materialFor(rating, 'de').map((s) => s.best.title)).toEqual(['1001 Chess Exercises for Club Players', 'How to Reassess Your Chess', '100 Endgames You Must Know', 'Mastering Opening Strategy'])
     }
   })
 
   it('names the best title in any language, and next one in the chosen language', () => {
     for (let rating = 1660; rating < 2040; rating += 20) {
       for (const { topic, best, others } of materialFor(rating, 'de')) {
-        expect(isIn(best, 'de') || isIn(others[0], 'de'), `${rating} ${topic}`).toBe(true)
+        // We know no German book about openings in general with strong reviews
+        if (topic !== 'openings') expect(isIn(best, 'de') || isIn(others[0], 'de'), `${rating} ${topic}`).toBe(true)
       }
       expect(materialFor(rating, 'de').map((s) => s.best)).toEqual(materialFor(rating, 'en').map((s) => s.best))
     }
   })
 
-  it('starts with the weak topic, has books about trades only then, and lists no title twice', () => {
-    expect([topicFor('knightForBishop'), topicFor('badTrade'), topicFor('badLever'), topicFor('hasty')]).toEqual(['trades', 'trades', 'strategy', null])
+  it('starts with the weak topic, has books about trades only then, and otherwise lists no title twice', () => {
+    expect([topicFor('knightForBishop'), topicFor('badTrade'), topicFor('badLever'), topicFor('hasty'), topicFor('midFork'), topicFor('midPawnLost'), topicFor('rookEndgame')]).toEqual(['trades', 'trades', 'strategy', 'practice', 'tactics', 'tactics', 'endgame'])
     expect(topicFor('development')).toBe('openings')
-    // Openings only for beginners
     expect(materialFor(1500, 'de').find((s) => s.topic === 'openings')?.best.title).toBe('Discovering Chess Openings')
-    expect(materialFor(1750, 'de').map((s) => s.topic)).toEqual(['tactics', 'strategy', 'endgame'])
+    expect(materialFor(1750, 'de').map((s) => s.topic)).toEqual(['tactics', 'strategy', 'endgame', 'openings'])
     expect(materialFor(1750, 'de', ['trades'])[0].topic).toBe('trades')
-    const all = titles(1880, 'de', ['trades', 'strategy'])
+    const all = titles(1880, 'de')
     expect(new Set(all).size).toBe(all.length)
     expect(new Set(MATERIAL.map((m) => m.title)).size).toBe(MATERIAL.length)
     for (const m of MATERIAL) for (const r of m.reviews ?? []) expect(r.url).toMatch(/^https:/)
+  })
+})
+
+describe('books about trades', () => {
+  const trades = (rating: number) => materialFor(rating, 'de', ['trades', 'endgame'])[0]
+
+  it('suggests at most three titles that several people recommend, also if one is the best of another topic', () => {
+    const { best, others } = trades(1778)
+    expect([best.title, others[0].title]).toEqual(['Chess Imbalances: A Grandmaster Guide', 'How to Reassess Your Chess'])
+    // It stays the book about strategy as well
+    expect(materialFor(1778, 'de', ['trades']).find((s) => s.topic === 'strategy')?.best.title).toBe('How to Reassess Your Chess')
+    for (let rating = 900; rating <= 2400; rating += 50) {
+      for (const { topic, best, others } of materialFor(rating, 'de', ['trades'])) {
+        if (topic !== 'tactics') expect(others.length, `${rating} ${topic}`).toBeLessThanOrEqual(2)
+        for (const m of [best, ...others]) expect(m.kind === 'course' || m.reviews!.length > 0, m.title).toBe(true)
+        expect([best, ...others].map((m) => m.title)).not.toContain('Your Kingdom for My Horse: When to Exchange in Chess')
+      }
+    }
+    // Too early for the grandmaster guide
+    expect(trades(1650).best.title).toBe('The Chess Toolbox')
+    expect(trades(1650).others[0].title).toBe('How to Reassess Your Chess')
+  })
+
+  it('has a title for every weakness at every level, and it nearly always fits exactly', () => {
+    const missing = new Set<string>()
+    for (const name of SKILLS) {
+      for (let rating = 100; rating <= 3000; rating += 50) {
+        const found = materialFor(rating, 'de', [topicFor(name)])[0]
+        expect(found.topic, `${name} ${rating}`).toBe(topicFor(name))
+        expect(found.best.topics).toContain(found.topic)
+        if (found.near) missing.add(`${found.topic} ${found.near} ${rating}`)
+      }
+    }
+    // Between beginners and masters nothing is only nearly right
+    expect([...missing].filter((m) => Number(m.split(' ')[2]) >= 1300 && Number(m.split(' ')[2]) <= 2300)).toEqual([])
   })
 })
 

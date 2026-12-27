@@ -148,6 +148,7 @@ export const TOPIC_NAMES: Record<Topic, () => string> = {
   trades: () => t('Abtausch', 'Trades'),
   strategy: () => t('Strategie', 'Strategy'),
   openings: () => t('Eröffnung', 'Openings'),
+  practice: () => t('Zeit und Entscheidungen', 'Time and decisions'),
 }
 
 /** The title in the chosen language if the book is known and translated */

@@ -85,8 +85,8 @@
     </p>
     <p>
       {t(
-        'Damit viele Online-Partien deine Turnierpartien nicht überdecken, haben diese einen Mindestanteil. Mit 10 Turnierpartien, verteilt über das letzte Jahr, sind es 60 %. Bei weniger oder älteren Partien ist er kleiner. Liegen sie darunter, steigt ihr Gewicht in der Liste.',
-        'Tournament games have a minimum share, so that many online games do not drown them out. With 10 tournament games spread over the last year it is 60%. With fewer or older games it is smaller. If they fall below it, their weight in the list goes up.',
+        'Damit viele Online-Partien deine Turnierpartien nicht überdecken, haben diese einen Mindestanteil. Er wächst langsam mit ihrer Zahl: Bei 7 neuen Partien sind es 29 %, bei 20 sind es 50 %, bei 37 sind es 60 %. Ältere Partien zählen dabei weniger. Liegen sie darunter, steigt ihr Gewicht in der Liste.',
+        'Tournament games have a minimum share, so that many online games do not drown them out. It grows slowly with their number: 29% with 7 new games, 50% with 20 and 60% with 37. Older games count less. If they fall below it, their weight in the list goes up.',
       )}
     </p>
     <p>

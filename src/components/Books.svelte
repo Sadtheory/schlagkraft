@@ -2,7 +2,6 @@
   import { afterRaise, beforeRaise } from '../analysis/reference'
   import { leversOf } from '../plan/level'
   import { isIn, materialFor, topicFor, type Material } from '../plan/material'
-  import { buildPlan } from '../plan/plan'
   import { books } from '../state/books.svelte'
   import { language, t } from '../state/i18n.svelte'
   import { profile } from '../state/profile.svelte'
@@ -16,7 +15,7 @@
   const printed = $derived(Math.round(beforeRaise(rating) / 10) * 10)
   const raised = $derived(Math.round(afterRaise(profile.ownRating ?? 0)))
   /** Topics of proven weaknesses, then those of the next level */
-  const weak = $derived(profile.current?.skills.some((s) => s.verdict === 'weakness') ? [...new Set(buildPlan(4, 4, profile.current).habits.flatMap((h) => topicFor(h) ?? []))] : [])
+  const weak = $derived([...new Set((profile.current?.skills ?? []).filter((s) => s.verdict === 'weakness').sort((a, b) => (b.ratio ?? 0) - (a.ratio ?? 0)).map((s) => topicFor(s.skill)))])
   const levers = $derived([...new Set(leversOf(profile.current).flatMap((l) => l.topic ?? []))])
   /** One alternative is always visible if the best title is not available in the chosen language */
   const first = (best: Material, others: Material[]) => (others[0] && !isIn(best, language.current) ? 1 : 0)
@@ -55,7 +54,7 @@
   <p class="note">
     {#if board?.from === 'games'}{t(`Ohne Eingabe gelten ${shownRating} aus deinen letzten Turnierpartien, umgerechnet auf die heutige DWZ.`, `Without an entry ${shownRating} from your latest tournament games is used, converted to the ratings of today.`)}
     {:else if board?.from === 'online'}{t(`Ohne Eingabe gelten etwa ${shownRating}, grob geschätzt aus deinen Online-Wertungen. Trag deine echte Wertung ein, dann passen die Bücher besser.`, `Without an entry about ${shownRating} is used, a rough estimate from your online ratings. Enter your real rating for a better choice of books.`)}{/if}
-    {t('Ein Buch pro Thema reicht. Zuerst steht das am besten geeignete, egal in welcher Sprache. Stufe und Reihenfolge richten sich nach Rezensionen und Listen von Trainern. Wo sie sich widersprechen, gilt die Mitte.', 'One book per topic is enough. The most suitable one comes first, whatever its language. Level and order follow reviews and lists of coaches. Where they disagree, the middle is taken.')}
+    {t('Hier stehen nur Titel, die mehrere Rezensenten oder Trainer empfehlen. Einer pro Thema reicht. Zuerst steht der am besten geeignete, egal in welcher Sprache. Stufe und Reihenfolge richten sich nach Rezensionen und Listen von Trainern. Wo sie sich widersprechen, gilt die Mitte.', 'Only titles that several reviewers or coaches recommend are listed. One per topic is enough. The most suitable one comes first, whatever its language. Level and order follow reviews and lists of coaches. Where they disagree, the middle is taken.')}
   </p>
 
   {#if printed < Math.round(rating)}
@@ -65,12 +64,13 @@
   <p class="note">{t('Du hast schon Bücher? Trag sie im', 'You already have books? Enter them in the')} <a href="#plan">{t('Wochenplan', 'weekly plan')}</a> {t('unter „Meine Literatur“ ein.', 'under “My books”.')}</p>
 
   <div class="topics">
-    {#each suggestions as { topic, best, others, shown } (topic)}
+    {#each suggestions as { topic, best, others, near, shown } (topic)}
       <div class="card">
         <h3>{TOPIC_NAMES[topic]()}
           {#if weak.includes(topic)}<span class="fits">{t('passt zu deiner Schwäche', 'fits your weakness')}</span>{:else if levers.includes(topic)}<span class="fits">{t('für dein nächstes Level', 'for your next level')}</span>{/if}
         </h3>
         <p><span class="note">{t('Am besten geeignet', 'Most suitable')}</span><br />{@render title(best)}</p>
+        {#if near}<p class="note">{near === 'hard' ? t('Etwas über deiner Stufe. Ein leichteres mit guten Rezensionen kennen wir dafür nicht.', 'A little above your level. We know no easier one with good reviews.') : t('Etwas unter deiner Stufe. Ein schwereres mit guten Rezensionen kennen wir dafür nicht.', 'A little below your level. We know no harder one with good reviews.')}</p>{/if}
         {#if ![best, ...others].some((m) => isIn(m, language.current))}<p class="note">{t('Ein passendes Buch auf Deutsch kennen wir dafür nicht.', 'We know no suitable book in English for this.')}</p>{/if}
         {#if shown}<p><span class="note">{isIn(others[0], language.current) ? t('Alternative auf Deutsch', 'Alternative in English') : t('Alternative', 'Alternative')}</span><br />{@render title(others[0])}</p>{/if}
         {#if others.length > shown}

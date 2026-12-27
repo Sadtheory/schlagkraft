@@ -7,6 +7,7 @@ import { ENDGAMES, TRADES } from '../analysis/subareas'
 import { leversOf } from './level'
 import { readingOf, type OwnBook } from './reading'
 import { mostFrequent, topicOf } from '../training/topics'
+import type { Topic } from './material'
 
 /** Keys of Lichess puzzle themes, as in https://lichess.org/training/fork */
 export type Theme = 'mateIn1' | 'mateIn2' | 'mateIn3' | 'hangingPiece' | 'fork' | 'defensiveMove' | 'kingsideAttack' | 'pin' | 'discoveredAttack' | 'capturingDefender' | 'sacrifice' | 'intermezzo' | 'mix'
@@ -149,6 +150,9 @@ export function focusesOf(skills: SkillResult[], rating: number): Focus[] {
   return focuses
 }
 
+/** Own books that are read in the time for strategy */
+const STRATEGY_TOPICS: Topic[] = ['strategy', 'trades', 'practice']
+
 const HABITS: Skill[] = ['timeTrouble', 'hasty', 'wastedWin', 'middlegame', 'quiet', 'transition', 'positionalMistake', 'badTrade', ...TRADES, 'badPawnMove', ...PLANS, ...OPENING_AREAS]
 /** More habits at once are not realistic */
 const MAX_HABITS = 3
@@ -182,7 +186,7 @@ function addBooks(sessions: Session[], books: OwnBook[], focuses: Focus[]): void
       else s.focus = focuses[Math.floor(i / 2) % focuses.length]
     }
   }
-  for (const [activity, list] of [['strategy', readingOf(books, ['strategy', 'trades'])], ['endgame', readingOf(books, ['endgame'])], ['openings', readingOf(books, ['openings'])]] as const) {
+  for (const [activity, list] of [['strategy', readingOf(books, STRATEGY_TOPICS)], ['endgame', readingOf(books, ['endgame'])], ['openings', readingOf(books, ['openings'])]] as const) {
     if (list.length) for (const [i, s] of sessions.filter((s) => s.activity === activity).entries()) s.book = list[i % list.length]
   }
 }
@@ -207,7 +211,7 @@ export function buildPlan(hours: number, dayCount: number, profile: Profile | nu
   const topics = [...new Set([...weakTopics, ...(frequent ? [frequent] : [])])]
 
   const target: Record<Activity, number> = { ...(topics.length ? SHARES : SHARES_WITHOUT_OWN) }
-  if (readingOf(books, ['strategy', 'trades']).length) {
+  if (readingOf(books, STRATEGY_TOPICS).length) {
     target.strategy = 2 * STRATEGY_SHIFT
     target.play -= STRATEGY_SHIFT
     target.tactics -= STRATEGY_SHIFT

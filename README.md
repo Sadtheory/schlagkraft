@@ -25,7 +25,7 @@ Base weight, halved every six months (`src/model/weights.ts`):
 | Online blitz, correspondence | 0.5 |
 | Online bullet | 0.25 |
 
-Over-the-board games get a minimum share of the result, so that hundreds of online games do not drown them out: 60% with at least 10 games whose age factors add up to 5 (about 10 games spread over the last year), proportionally less with fewer or older games.
+Over-the-board games get a minimum share of the result, so that hundreds of online games do not drown them out: 0.8 · n / (n + 12), where n is the sum of their age factors. So 7 games of today, one tournament, get 29%, 20 get 50% and 37 get 60%.
 
 In a PGN file sorted by date, a game without a date gets one between its neighbours. Without such neighbours it counts as one year old. Online games exported as PGN are recognised by their `Site` and `Link` tags and keep their online weight.
 
@@ -261,11 +261,11 @@ For each practised skill `src/analysis/effect.ts` compares the games since the f
 
 ### Books
 
-- For each topic the most suitable title comes first, whatever its language. Alternatives in the chosen language are next, the language is always shown. Trades are only a topic if they are a weakness or a lever.
-- For openings there is only a book about the principles, for beginners. Courses on single openings are left out on purpose.
+- For each topic the most suitable title comes first, whatever its language. If it is in another language, an alternative in the chosen one is next. The language is always shown. Trades are only a topic if they are a weakness or a lever.
+- For openings there are only books about principles and ideas. Courses on single openings are left out on purpose. Time and decisions are only a topic if they are a weakness.
 - The level is the current over-the-board rating: typed in, else the median of the latest ten rated tournament games, else 300 points below the Lichess rating, converted to the scale of today.
 
-Books and courses are kept by hand in `src/plan/material.ts`. Only add titles that were checked with a publisher, shop or library. Levels and order follow reviews and lists of coaches (`reviews`, with what they state in the comments). Without any the page says that the level is only an estimate.
+Books and courses are kept by hand in `src/plan/material.ts`. Only add titles that were checked with a publisher, shop or library. Levels and order follow reviews and lists of coaches (`reviews`, with what they state in the comments). Only titles that at least two reviewers or coaches recommend are suggested, one to three for each topic and all fitting ones for tactics. Every weakness has a topic, and every topic a title for every level: if none fits exactly the nearest is named, and the page says so. The others can still be chosen as own books.
 
 ## Development
 

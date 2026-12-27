@@ -43,18 +43,17 @@ describe('minimum share of over-the-board games', () => {
     return sum(games.filter((g) => g.source === 'otb')) / sum(games)
   }
 
-  it('gives ten recent games 60 percent against 500 blitz games', () => {
-    expect(share([...blitz, ...many(10, { source: 'otb' })])).toBeCloseTo(0.6)
+  it('raises the minimum share slowly with the number of recent games', () => {
+    for (const [count, expected] of [[1, 0.06], [3, 0.16], [7, 0.29], [20, 0.5], [37, 0.6], [60, 0.67]]) {
+      expect(otbMinShare(many(count, { source: 'otb' }), NOW), `${count}`).toBeCloseTo(expected, 2)
+    }
+    expect(share([...blitz, ...many(7, { source: 'otb' })])).toBeCloseTo(otbMinShare(many(7, { source: 'otb' }), NOW))
+    expect(otbMinShare(blitz, NOW)).toBe(0)
   })
 
-  it('reaches the full share with ten games spread over the last year', () => {
-    const spread = Array.from({ length: 10 }, (_, i) => game({ id: `s${i}`, source: 'otb', playedAt: NOW - (i + 0.5) * 36.5 * DAY }))
-    expect(otbMinShare(spread, NOW)).toBeCloseTo(0.6)
-  })
-
-  it('gives less with few or old games', () => {
-    expect(share([...blitz, ...many(5, { source: 'otb' })])).toBeCloseTo(0.3)
-    expect(share([...blitz, ...many(10, { source: 'otb', playedAt: NOW - 365.25 * DAY })])).toBeCloseTo(0.3)
+  it('counts older games as less than one', () => {
+    const old = many(20, { source: 'otb', playedAt: NOW - HALF_LIFE_DAYS * DAY })
+    expect(otbMinShare(old, NOW)).toBeCloseTo(otbMinShare(many(10, { source: 'otb' }), NOW))
   })
 
   it('keeps newer over-the-board games ahead of older ones when raising them', () => {
