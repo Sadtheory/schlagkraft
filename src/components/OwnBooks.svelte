@@ -84,11 +84,11 @@
 
 <style>
   form { max-width: 34rem; }
-  ul { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
+  ul { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr)); gap: 1rem; }
   li { align-content: start; }
   .pages { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
   .pages input { width: 100%; font-size: 1rem; color: var(--text); }
   progress { width: 100%; height: 0.5rem; accent-color: var(--accent); }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
-  .check { font-size: 0.9rem; }
+  .check { font-size: 0.95rem; }
 </style>

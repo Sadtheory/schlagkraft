@@ -111,13 +111,13 @@ players.forEach((player, i) => {
 for (const [name, value] of Object.entries(loss)) console.log(`error of the prediction, ${name}: ${((100 * value) / loss['like everybody']).toFixed(1)}%`)
 
 /** Verdicts from the older half, and how often the newer half is on the same side */
-function verdicts(list) {
+function verdicts(list, keys = SKILLS) {
   const found = { weakness: [0, 0], strength: [0, 0] }
-  for (const player of list) SKILLS.forEach((skill, k) => {
-    const [a, b] = player[k]
+  for (const player of list) keys.forEach((skill) => {
+    const [a, b] = player[KEYS.indexOf(skill)]
     // More is better there
     if (skill === 'savedGame' || !a.typical || b.typical < 1) return
-    const verdict = verdictOf({ ratio: a.seen / a.typical, error: Math.sqrt(a.variance) / a.typical }, false, parentOf(skill) ? AREA_SIGMA : MIN_SIGMA)
+    const verdict = verdictOf({ ratio: a.seen / a.typical, error: Math.sqrt(a.variance) / a.typical }, false, SKILLS.includes(skill) && parentOf(skill) ? AREA_SIGMA : MIN_SIGMA)
     if (!found[verdict]) return
     found[verdict][0]++
     found[verdict][1] += verdict === 'weakness' ? b.seen > b.typical : b.seen < b.typical
@@ -125,6 +125,10 @@ function verdicts(list) {
   return found
 }
 for (const [name, [n, held]] of Object.entries(verdicts(players))) console.log(`${name}: ${n} found, ${Math.round((100 * held) / n)}% hold`)
+// The types of player are named by their strengths
+const TYPE_KEYS = Object.entries(AREAS).map(([type, skills]) => (skills.length > 1 ? type : skills[0]))
+const types = verdicts(players, TYPE_KEYS).strength
+console.log(`strengths that name a type: ${types[0]} found, ${Math.round((100 * types[1]) / types[0])}% hold`)
 // Games dealt out at random have no strengths and weaknesses, so everything found there is chance
 let seed = 1
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647

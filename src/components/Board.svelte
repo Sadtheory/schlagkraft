@@ -159,7 +159,7 @@
 {/if}
 
 <style>
-  svg { display: block; width: 100%; max-width: var(--board, 260px); border-radius: 6px; }
+  svg { display: block; width: 100%; max-width: var(--board, 16.25rem); border-radius: 6px; }
   .playable { touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
   .light { fill: #d9dee6; }
   .dark { fill: #8a99ad; }

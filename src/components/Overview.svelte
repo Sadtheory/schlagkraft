@@ -20,12 +20,12 @@
   const sources = $derived(
     (['otb', 'lichess', 'chesscom'] as const)
       .map((source) => {
-        const games = library.games.filter((g) => g.source === source)
+        const games = library.all.filter((g) => g.source === source)
         const dates = games.flatMap((g) => (g.playedAt === null ? [] : [g.playedAt]))
         return {
           source,
           count: games.length,
-          share: total ? games.reduce((sum, g) => sum + weights.get(g.id)!, 0) / total : 0,
+          share: total ? games.reduce((sum, g) => sum + (weights.get(g.id) ?? 0), 0) / total : 0,
           from: dates.length ? dates.reduce((a, b) => Math.min(a, b)) : null,
           to: dates.length ? dates.reduce((a, b) => Math.max(a, b)) : null,
         }
@@ -49,7 +49,7 @@
 </script>
 
 <section aria-labelledby="overview">
-  <h2 id="overview">{plural(library.games.length, 'Partie', 'Partien', 'game', 'games')}</h2>
+  <h2 id="overview">{plural(library.all.length, 'Partie', 'Partien', 'game', 'games')}</h2>
 
   <ul class="sources">
     {#each sources as s (s.source)}
@@ -105,20 +105,20 @@
         <tr><th>{t('Datum', 'Date')}</th><th>{t('Quelle', 'Source')}</th><th>{t('Gegner', 'Opponent')}</th><th>{t('Ergebnis', 'Result')}</th><th class="num">{t('Fehler', 'Mistakes')}</th><th class="num">{t('Gewicht', 'Weight')}</th></tr>
       </thead>
       <tbody>
-        {#each library.games.slice(0, visible) as g (g.id)}
+        {#each library.all.slice(0, visible) as g (g.id)}
           <tr>
             <td>{day(g)}</td>
             <td>{NAMES[g.source]()}</td>
             <td><span class="stone {g.color}" title={g.color === 'white' ? t('Du hattest Weiß', 'You had White') : t('Du hattest Schwarz', 'You had Black')}></span>{g.opponent}</td>
             <td>{result(g)}</td>
             <td class="num">{mistakes(g)?.toLocaleString(locale()) ?? '–'}</td>
-            <td class="num">{weights.get(g.id)!.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td class="num">{(weights.get(g.id) ?? 0).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           </tr>
         {/each}
       </tbody>
     </table>
   </div>
-  {#if library.games.length > visible}
+  {#if library.all.length > visible}
     <button type="button" onclick={() => (visible += 50)}>{t('Mehr zeigen', 'Show more')}</button>
   {/if}
   </details>
@@ -128,7 +128,7 @@
   .sources { list-style: none; padding: 0; display: grid; gap: 1rem; }
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; }
   .head > :last-child { margin-left: auto; }
-  .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+  .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
   .bar { height: 8px; border-radius: 4px; background: var(--surface-high); overflow: hidden; margin: 0.35rem 0 0.2rem; }
   .bar span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
   .bar .otb { background: var(--good); }
@@ -136,7 +136,7 @@
   details { margin: 1.2rem 0; }
   summary { cursor: pointer; color: var(--accent); }
   .scroll { overflow-x: auto; margin-bottom: 0.8rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
   th { text-align: left; color: var(--text-dim); font-weight: 500; }
   th, td { padding: 0.45rem 0.6rem 0.45rem 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }

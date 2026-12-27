@@ -1,17 +1,20 @@
 <script lang="ts">
   import type { Skill } from '../analysis/skills'
   import { buildPlan, type Activity, type EndgameTheme, type Focus, type Session } from '../plan/plan'
-  import { isFinished, type OwnBook } from '../plan/reading'
+  import { isFinished, MAX_PAGE, type OwnBook } from '../plan/reading'
   import { books } from '../state/books.svelte'
   import { locale, plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
   import { puzzles } from '../state/puzzles.svelte'
+  import { doneMinutes, keyOf } from '../plan/week'
+  import { week } from '../state/week.svelte'
   import { training } from '../state/training.svelte'
   import { countsOf } from '../training/puzzles'
   import { puzzlesAbout } from '../training/topics'
   import { readStored, writeStored } from '../state/stored'
   import { HABITS, THEMES } from './advice'
+  import Progress from './Progress.svelte'
   import OwnBooks from './OwnBooks.svelte'
   import { bookTitle, KIND_NAMES, nameAs, openingName, SKILL_NAMES, topicName } from './names'
   import { expected } from './rates'
@@ -20,10 +23,27 @@
   let hours = $state(readStored('plan-hours', 4))
   let days = $state(readStored('plan-days', 4))
 
-  const plan = $derived(buildPlan(hours, days, profile.current, books.all))
-  let tab = $state<'plan' | 'books'>('plan')
+  const planned = $derived(buildPlan(hours, days, profile.current, books.all))
+  /** From the first tick on the plan stays as it is */
+  const plan = $derived(week.current?.plan ?? planned)
+  const units = $derived(plan.days.flat().length)
+  const WEEK_MS = 7 * 86_400_000
+  let tab = $state<'plan' | 'books' | 'progress'>('plan')
+  /** With the page of today. A book that was removed since stays in the week. */
+  const current = (b: OwnBook) => books.all.find((own) => own.title === b.title) ?? b
+
+  const isDone = (day: number, s: Session) => week.current?.done.includes(keyOf(day, s)) ?? false
+
+  function setPage(book: OwnBook, event: Event & { currentTarget: HTMLInputElement }) {
+    const { value, valueAsNumber } = event.currentTarget
+    const page = value === '' || valueAsNumber < 0 ? book.page : Math.min(book.pages ?? MAX_PAGE, Math.round(valueAsNumber))
+    books.change(book.title, { page })
+    event.currentTarget.value = String(page)
+  }
   /** Planned books for which the week is too short */
   const waiting = $derived.by(() => {
+    // The next week finds a place for books that were added later
+    if (week.current) return []
     const used = new Set(plan.days.flat().flatMap((s) => s.book?.title ?? []))
     return books.all.filter((b) => b.planned && !isFinished(b) && !used.has(b.title))
   })
@@ -93,8 +113,9 @@
   function reason(f: Focus): string {
     if (plan.aim === 'level') return f.because.map((skill) => SKILL_NAMES[skill]()).join(' · ')
     const parts = f.because.map((skill) => {
-      const result = profile.current!.skills.find((s) => s.skill === skill)!
-      return `${nameAs(skill, 'weakness')}, ${expected(result)}`
+      // Right after a reload the week is there before the evaluation
+      const result = profile.current?.skills.find((s) => s.skill === skill)
+      return result && result.likely !== null ? `${nameAs(skill, 'weakness')}, ${expected(result)}` : nameAs(skill, 'weakness')
     })
     return parts.join(' · ')
   }
@@ -134,9 +155,23 @@
   <div class="tabs" role="group" aria-label={t('Ansicht', 'View')}>
     <button type="button" aria-pressed={tab === 'plan'} onclick={() => (tab = 'plan')}>{t('Plan', 'Plan')}</button>
     <button type="button" aria-pressed={tab === 'books'} onclick={() => (tab = 'books')}>{t('Meine Literatur', 'My books')}{books.all.length ? ` (${books.all.length})` : ''}</button>
+    <button type="button" aria-pressed={tab === 'progress'} onclick={() => (tab = 'progress')}>{t('Fortschritt', 'Progress')}</button>
   </div>
   {#if tab === 'books'}
   <OwnBooks />
+  {:else if tab === 'progress'}
+  <Progress />
+  {:else}
+  {#if week.current}
+  <div class="card week">
+    <p>
+      <strong>{week.current.done.length === units ? t('Woche geschafft.', 'Week completed.') : Date.now() - week.current.started > WEEK_MS ? t('Die Woche ist um.', 'The week is over.') : t('Deine Woche läuft.', 'Your week is on.')}</strong>
+      {t(`${week.current.done.length} von ${plural(units, 'Einheit', 'Einheiten', '', '')} erledigt, ${time(doneMinutes(week.current))}.`, `${week.current.done.length} of ${plural(units, '', '', 'unit', 'units')} done, ${time(doneMinutes(week.current))}.`)}
+    </p>
+    <progress max={units} value={week.current.done.length} aria-label={t('Erledigt', 'Done')}></progress>
+    <div><button type="button" onclick={() => week.finish()}>{t('Woche abschließen', 'Finish the week')}</button></div>
+    <p class="note">{t('Bis dahin bleibt der Plan gleich. Neue Partien, andere Stunden und neue Bücher zählen ab der nächsten Woche.', 'Until then the plan stays the same. New games, other hours and new books count from the next week on.')}</p>
+  </div>
   {:else}
   <div class="inputs">
     <label>{t('Stunden pro Woche', 'Hours per week')} <input type="number" min="0.5" max={MAX_HOURS} step="0.5" value={hours} onchange={setHours} /></label>
@@ -145,6 +180,8 @@
       <select value={days} onchange={setDays}>{#each [1, 2, 3, 4, 5, 6, 7] as n (n)}<option value={n}>{n}</option>{/each}</select>
     </label>
   </div>
+  <p class="note">{t('Hak ab, was du erledigt hast. Mit dem ersten Haken beginnt deine Woche.', 'Tick what you have done. Your week begins with the first tick.')}</p>
+  {/if}
 
   {#if plan.focuses.length || plan.habits.length || plan.openings.length || plan.phases.length}
     <p>
@@ -186,9 +223,9 @@
         <h3>{t('Tag', 'Day')} {i + 1} <span class="note">{time(sessions.reduce((sum, s) => sum + s.minutes, 0))}</span></h3>
         <ul>
           {#each sessions as s (s.activity)}
-            <li>
-              <strong>{ACTIVITIES[s.activity]()}</strong> <span class="note">{time(s.minutes)}</span><br />
-              {#if s.book}{@render reading(s.book)}{#if s.focus || s.activity === 'endgame' || s.activity === 'openings'}<br />{t('Danach:', 'Then:')}{/if}{/if}
+            <li class={{ done: isDone(i, s) }}>
+              <label class="tick"><input type="checkbox" checked={isDone(i, s)} aria-label={t(`${ACTIVITIES[s.activity]()} an Tag ${i + 1} erledigt`, `${ACTIVITIES[s.activity]()} on day ${i + 1} done`)} onchange={() => week.toggle(plan, i, s)} /> <strong>{ACTIVITIES[s.activity]()}</strong></label> <span class="note">{time(s.minutes)}</span><br />
+              {#if s.book}{@render reading(current(s.book))}{#if s.focus || s.activity === 'endgame' || s.activity === 'openings'}<br />{t('Danach:', 'Then:')}{/if}{/if}
               {#if s.focus}
                 {t('Lichess-Aufgaben', 'Lichess puzzles')} <a href="https://lichess.org/training/{s.focus.theme}" target="_blank" rel="noreferrer">{THEMES[s.focus.theme]()}</a>, {t('Schwierigkeitsgrad', 'difficulty')} {t('„', '“')}{level(s.focus)}{t('“', '”')}.
               {:else if s.topic}
@@ -201,6 +238,7 @@
               {:else if s.activity === 'openings'}
                 {t('Wiederhole dein Repertoire mit', 'Repeat your repertoire with')} <a href="https://github.com/Sadtheory/zugkraft" target="_blank" rel="noreferrer">Zugkraft</a>{#if plan.openings.length}, {t('zuerst', 'first')} {openingName(plan.openings[0])}{/if}.
               {:else}{text(s)}{/if}
+              {#if s.book && isDone(i, s) && books.has(s.book.title)}<label class="page">{t('Jetzt auf Seite', 'Now on page')} <input type="number" min="0" max={current(s.book).pages ?? MAX_PAGE} value={current(s.book).page} onchange={(e) => setPage(current(s.book!), e)} /></label>{/if}
             </li>
           {/each}
         </ul>
@@ -250,15 +288,22 @@
 
 <style>
   .inputs { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.8rem; }
-  .inputs label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--text-dim); }
+  .inputs label { display: grid; gap: 0.25rem; font-size: 0.9rem; color: var(--text-dim); }
   .inputs input, .inputs select { width: 9rem; font-size: 1rem; color: var(--text); }
   .reasons { margin: 0.3rem 0 0.8rem; padding-left: 1.2rem; }
-  .days { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
+  .days { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14.375rem, 1fr)); gap: 1rem; }
   .days .card { align-content: start; }
-  .days ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.7rem; font-size: 0.9rem; }
+  .days ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.7rem; font-size: 0.95rem; }
   .days h3 { margin: 0; }
   .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
   .tabs button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+  .week { margin-bottom: 1rem; max-width: 40rem; }
+  .week progress { width: 100%; height: 0.5rem; accent-color: var(--accent); }
+  .days .tick { display: inline; color: inherit; font-size: inherit; cursor: pointer; }
+  .tick input { accent-color: var(--accent); margin-right: 0.2rem; }
+  .done > .tick strong { color: var(--good); }
+  .days .page { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
+  .page input { width: 6rem; padding: 0.25rem 0.5rem; color: var(--text); }
   .start { padding: 0.25rem 0.6rem; margin-top: 0.3rem; }
   a, summary { color: var(--accent); }
   summary { cursor: pointer; }

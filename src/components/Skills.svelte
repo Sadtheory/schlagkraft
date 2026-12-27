@@ -385,8 +385,8 @@
         </p>
         <p>
           {t(
-            'Verglichen wird mit Partien auf Lichess von Spielern gleicher Wertung und mit gleicher Bedenkzeit. Turnierpartien werden mit langen Partien verglichen. Lichess-Wertungen sind höher als andere. Deshalb rechnen wir bei DWZ und Elo grob 300 Punkte dazu. Du wirst dort mit Spielern verglichen, die am Brett so stark sind wie du am Brett. Aufregung oder mehr Ernst stecken schon in deiner Wertung.',
-            'You are compared with Lichess games of players with the same rating and time control. Tournament games are compared with long games. Lichess ratings are higher than others, so we add roughly 300 points to national and FIDE ratings. There you are compared with players who are as strong over the board as you are. Nerves or more care are already part of your rating.',
+            'Online-Partien werden mit Partien auf Lichess von Spielern gleicher Wertung und mit gleicher Bedenkzeit verglichen. Partien am Brett werden mit Turnierpartien von Spielern gleicher Elo verglichen, denn dort passieren nur etwa halb so viele Fehler wie online. Aufregung oder mehr Ernst stecken schon in deiner Wertung.',
+            'Online games are compared with Lichess games of players with the same rating and time control. Games over the board are compared with tournament games of players with the same FIDE rating, because only about half as many mistakes happen there as online. Nerves or more care are already part of your rating.',
           )}
           {result.chesscom.common
             ? t(
@@ -412,7 +412,7 @@
 <style>
   ul { list-style: none; padding: 0; margin: 0 0 0.8rem; display: grid; gap: 0.6rem; }
   .scroll { overflow-x: auto; margin-bottom: 0.8rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
   th { text-align: left; color: var(--text-dim); font-weight: 500; }
   th, td { padding: 0.4rem 0.8rem 0.4rem 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -422,26 +422,26 @@
   @media (max-width: 640px) {
     li > details > summary { grid-template-columns: 1fr; }
   }
-  .verdict { font-size: 0.85rem; min-width: 7.8rem; color: var(--text-dim); }
+  .verdict { font-size: 0.9rem; min-width: 7.8rem; color: var(--text-dim); }
   .weakness { color: var(--bad); }
   .strength { color: var(--good); }
   .sides th, .sides td { white-space: normal; vertical-align: top; }
-  .sides .note { font-size: 0.8rem; font-weight: 400; }
+  .sides .note { font-size: 0.88rem; font-weight: 400; }
   .order { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .order button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
   .area { font-size: 1rem; }
   .provisional { border-left: 3px solid var(--accent); padding-left: 0.8rem; }
-  .trend { font-size: 0.85rem; white-space: nowrap; }
+  .trend { font-size: 0.9rem; white-space: nowrap; }
   h3 { margin: 1.1rem 0 0.6rem; }
-  h4 { margin: 0.8rem 0 0.4rem 1.2rem; font-size: 0.85rem; font-weight: 500; color: var(--text-dim); }
+  h4 { margin: 0.8rem 0 0.4rem 1.2rem; font-size: 0.9rem; font-weight: 500; color: var(--text-dim); }
   .parts { margin-left: 1.2rem; gap: 0.35rem; }
   .parts > li > details { padding: 0.5rem 0.9rem; }
-  .examples { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; margin: 0.4rem 0 0; font-size: 0.9rem; }
+  .examples { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 1rem; margin: 0.4rem 0 0; font-size: 0.95rem; }
   .examples li { display: grid; gap: 0.4rem; align-content: start; }
   a { color: var(--accent); }
   .method > summary, .more > summary { color: var(--accent); }
-  .more > summary { font-size: 0.9rem; }
+  .more > summary { font-size: 0.95rem; }
   .more[open] > summary { margin-bottom: 0.6rem; }
-  .rating { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; font-size: 0.9rem; }
+  .rating { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; font-size: 0.95rem; }
   .rating input { width: 6.5rem; }
 </style>

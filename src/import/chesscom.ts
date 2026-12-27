@@ -61,15 +61,19 @@ export function fromChesscom(g: ChesscomGame, username: string): Game | null {
 }
 
 /** Loads month by month, newest first, until enough games are found. Chess.com wants one request at a time. */
-export async function fetchChesscom(username: string, { max, signal, onProgress }: FetchOptions): Promise<Game[]> {
+export async function fetchChesscom(username: string, { max, since = 0, signal, onProgress }: FetchOptions): Promise<Game[]> {
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(username.toLowerCase())}/games/archives`
   const { archives } = (await (await request(base, { signal })).json()) as { archives: string[] }
   const games: Game[] = []
   for (const url of [...archives].reverse()) {
     // The list comes from the server, so only follow links to the same API
     if (!url.startsWith('https://api.chess.com/pub/player/')) continue
+    // Newest first, so all others are older as well
+    const [year, number] = url.split('/').slice(-2).map(Number)
+    if (Date.UTC(year, number, 2) < since) break
     const month = (await (await request(url, { signal })).json()) as { games: ChesscomGame[] }
     for (const g of month.games.sort((a, b) => b.end_time - a.end_time)) {
+      if (g.end_time * 1000 < since) break
       const game = fromChesscom(g, username)
       if (game) games.push(game)
       if (games.length >= max) break

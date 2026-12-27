@@ -85,12 +85,12 @@
 </section>
 
 <style>
-  label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--text-dim); }
+  label { display: grid; gap: 0.25rem; font-size: 0.9rem; color: var(--text-dim); }
   input { width: 9rem; font-size: 1rem; color: var(--text); }
-  .topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem; margin-top: 1rem; }
-  .card { align-content: start; font-size: 0.93rem; }
-  .fits { font-size: 0.85rem; font-weight: normal; color: var(--good); }
-  .language { font-size: 0.78rem; padding: 0.1rem 0.45rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
+  .topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.75rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+  .card { align-content: start; font-size: 0.95rem; }
+  .fits { font-size: 0.9rem; font-weight: normal; color: var(--good); }
+  .language { font-size: 0.88rem; padding: 0.1rem 0.45rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
   ul { padding-left: 1.2rem; margin: 0.6rem 0 0; display: grid; gap: 0.5rem; }
   a, summary { color: var(--accent); }
   summary { cursor: pointer; }

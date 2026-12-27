@@ -1,8 +1,8 @@
 // Compares the user's games with those of players of the same rating.
 
-import type { Game, Speed } from '../model/game'
+import type { Game } from '../model/game'
 import { baseWeight, weighGames } from '../model/weights'
-import { afterRaise, beforeRaise, chanceOfAny, dispersionOf, expectedRate, likelyFor, median, oldRating, ownOffsets, toBoard, toLichess } from './reference'
+import { afterRaise, beforeRaise, chanceOfAny, dispersionOf, expectedRate, likelyFor, median, oldRating, ownOffsets, toBoard, toLichess, type Setting } from './reference'
 import { openingResults, type OpeningBook, type OpeningResult } from './openings'
 import { areaOf, MORE_IS_BETTER, observe, parentOf, SKILLS, type Area, type Skill } from './skills'
 import { practiceFor, styleOf, type Practice, type StyleResult } from './style'
@@ -102,11 +102,13 @@ export interface Profile {
 }
 
 /** With a larger relative error than this the number says nothing. It equals about six typical mistakes. */
-const MAX_ERROR = 0.45
+export const MAX_ERROR = 0.45
 /** A difference has to be this large ... */
 const MIN_FACTOR = 1.25
 /** ... and this many standard errors away from chance. More than the usual two, because many skills are tested at once. */
 export const MIN_SIGMA = 2.5
+/** Strengths hold more often than weaknesses, and a wrong one costs nobody training time. See scripts/forecast.mjs. */
+const STRENGTH_EASE = 0.25
 /** The many small areas of a phase need even more certainty */
 export const AREA_SIGMA = 3
 /** Points of the monthly curve may be less certain, they are only shown and not judged */
@@ -116,17 +118,17 @@ const RECENT_MONTHS = 3
 const BOARD_GAMES = 10
 const EXAMPLES = 5
 
-interface Row {
+export interface Row {
   game: Game
   weight: number
   /** rating on the scale of Lichess */
   rating: number
   seen: ReturnType<typeof observe>
-  speed: Speed
+  speed: Setting
 }
 
 /** Weighted sum of cases against the weighted sum of typical cases, for one skill or several together */
-function compare(rows: Row[], skill: Skill | Skill[], today: number | null = null): Comparison {
+export function compare(rows: Row[], skill: Skill | Skill[], today: number | null = null): Comparison {
   let observed = 0
   let expected = 0
   let variance = 0
@@ -176,14 +178,17 @@ function rateOf(rows: Row[], skill: Skill, ratio: number | null): Rate | null {
   return { own: own / total, typical: Math.min(1, (correction * asOthers) / total), per }
 }
 
-function speedOf(game: Game): Speed {
-  return game.source === 'otb' ? 'classical' : game.speed
+function speedOf(game: Game): Setting {
+  return game.source === 'otb' ? 'board' : game.speed
 }
 
 export function verdictOf({ ratio, error }: Comparison, moreIsBetter = false, sigma = MIN_SIGMA): Verdict {
   if (ratio === null || error > MAX_ERROR) return 'unknown'
-  if (ratio >= MIN_FACTOR && ratio - 1 >= sigma * error) return moreIsBetter ? 'strength' : 'weakness'
-  if (ratio <= 1 / MIN_FACTOR && 1 - ratio >= sigma * error) return moreIsBetter ? 'weakness' : 'strength'
+  const more = moreIsBetter ? 'strength' : 'weakness'
+  const less = moreIsBetter ? 'weakness' : 'strength'
+  const needed = (verdict: Verdict) => (sigma - (verdict === 'strength' ? STRENGTH_EASE : 0)) * error
+  if (ratio >= MIN_FACTOR && ratio - 1 >= needed(more)) return more
+  if (ratio <= 1 / MIN_FACTOR && 1 - ratio >= needed(less)) return less
   return ratio >= MIN_FACTOR || ratio <= 1 / MIN_FACTOR ? 'unclear' : 'typical'
 }
 
@@ -202,13 +207,12 @@ const monthStart = (ms: number) => {
 }
 
 /**
+ * All analysed games with their weight, rating and what was seen in them.
  * `ownRating` is used for games without a rating, a current over-the-board rating.
  * Without it the typical rating of the other games is taken.
- * With `only` a part of the games is evaluated. The scales still come from all of them.
  */
-export function buildProfile(all: Game[], now: number, ownRating: number | null, book: OpeningBook | null = null, only: (game: Game) => boolean = () => true): Profile {
+export function rowsOf(all: Game[], now: number, ownRating: number | null, book: OpeningBook | null = null, only: (game: Game) => boolean = () => true) {
   const analysed = all.filter((g) => g.evals && only(g))
-  const rated = analysed.filter((g) => g.myRating)
   const { offsets, common } = ownOffsets(all)
   const known = all.filter((g) => g.evals && g.myRating)
   const lichess = (g: Game) => toLichess(g.source === 'otb' ? oldRating(g.myRating!, g.playedAt) : g.myRating!, g.source, offsets)
@@ -219,7 +223,15 @@ export function buildProfile(all: Game[], now: number, ownRating: number | null,
     const rating = game.myRating ? lichess(game) : fallback
     return rating === null ? [] : [{ game, weight: weights.get(game.id)!, rating, seen: observe(game, book), speed: speedOf(game) }]
   })
+  return { rows, analysed, offsets, common }
+}
 
+/**
+ * With `only` a part of the games is evaluated. The scales still come from all of them.
+ */
+export function buildProfile(all: Game[], now: number, ownRating: number | null, book: OpeningBook | null = null, only: (game: Game) => boolean = () => true): Profile {
+  const { rows, analysed, offsets, common } = rowsOf(all, now, ownRating, book, only)
+  const rated = analysed.filter((g) => g.myRating)
   const style = styleOf(rows, book)
 
   // Progress is measured against one fixed rating. Otherwise a rising rating would hide it.

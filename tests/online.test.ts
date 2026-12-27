@@ -55,6 +55,14 @@ describe('Lichess', () => {
     expect((await fetchLichess('tester', { max: 10 })).map((g) => g.id)).toEqual(['lichess:abcdefgh', 'lichess:zzzzzzzz'])
   })
 
+  it('asks only for games from a time on', async () => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => (calls.push(url), new Response('')))
+    await fetchLichess('tester', { max: 10, since: 1234.5 })
+    await fetchLichess('tester', { max: 10 })
+    expect(calls.map((url) => new URL(url).searchParams.get('since'))).toEqual(['1234', null])
+  })
+
   it('reports an unknown account', async () => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 404 }))
     await expect(fetchLichess('nobody', { max: 10 })).rejects.toMatchObject({ kind: 'notFound' })
@@ -93,5 +101,19 @@ describe('Chess.com', () => {
     })
     expect((await fetchChesscom('Tester', { max: 1 })).map((g) => g.id)).toEqual(['chesscom:2'])
     expect(calls).toEqual([`${base}archives`, `${base}2024/02`])
+  })
+
+  it('stops at games from before a time', async () => {
+    const calls: string[] = []
+    const base = 'https://api.chess.com/pub/player/tester/games/'
+    const at = (day: string, n: number) => chesscom({ url: `https://www.chess.com/game/live/${n}`, end_time: Date.parse(day) / 1000 })
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url)
+      if (url.endsWith('archives')) return Response.json({ archives: ['2023/12', '2024/01', '2024/02'].map((m) => base + m) })
+      return Response.json({ games: url.endsWith('02') ? [at('2024-02-03', 3)] : [at('2024-01-05', 1), at('2024-01-25', 2)] })
+    })
+    const games = await fetchChesscom('Tester', { max: 100, since: Date.parse('2024-01-20') })
+    expect(games.map((g) => g.id)).toEqual(['chesscom:3', 'chesscom:2'])
+    expect(calls).toEqual([`${base}archives`, `${base}2024/02`, `${base}2024/01`])
   })
 })

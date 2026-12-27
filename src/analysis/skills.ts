@@ -85,7 +85,8 @@ const withoutBook = new WeakMap<Game, Record<Skill, Observation>>()
 /** Counts all skills in an analysed game. Without the opening list everything about theory stays empty. */
 export function observe(game: Game, book: OpeningBook | null = null): Record<Skill, Observation> {
   const cache = book ? observationCache : withoutBook
-  const known = cache.get(game)
+  // With the list there is more, never less
+  const known = cache.get(game) ?? observationCache.get(game)
   if (known) return known
   const all = Object.fromEntries(SKILLS.map((s) => [s, { exposure: 0, events: [] }])) as unknown as Record<Skill, Observation>
   const tactics = tacticsOf(game)

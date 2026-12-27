@@ -12,7 +12,7 @@
   const items = $derived(
     [
       { id: 'import', name: t('Partien holen', 'Get games'), on: library.loaded },
-      { id: 'analysis', name: t('Analyse', 'Analysis'), on: library.games.length > 0 },
+      { id: 'analysis', name: t('Analyse', 'Analysis'), on: library.all.length > 0 },
       { id: 'training', name: t('Aufgaben', 'Puzzles'), on: puzzles.all.length > 0 },
       { id: 'skills', name: t('Stärken und Schwächen', 'Strengths and weaknesses'), on: !!result && (result.games > 0 || result.unrated > 0) },
       { id: 'style', name: t('Spielertyp', 'Type of player'), on: !!result },
@@ -20,7 +20,7 @@
       { id: 'level', name: t('Nächstes Level', 'Next level'), on: library.games.length > 0 },
       { id: 'plan', name: t('Wochenplan', 'Weekly plan'), on: library.games.length > 0 },
       { id: 'books', name: t('Bücher und Kurse', 'Books and courses'), on: library.games.length > 0 },
-      { id: 'overview', name: t('Partienliste', 'List of games'), on: library.games.length > 0 },
+      { id: 'overview', name: t('Partienliste', 'List of games'), on: library.all.length > 0 },
     ].filter((i) => i.on),
   )
 
@@ -74,7 +74,7 @@
 <style>
   nav { position: sticky; top: 0; z-index: 5; overflow-x: auto; background: var(--ground); border-bottom: 1px solid var(--border); scrollbar-width: none; }
   ul { list-style: none; margin: 0; padding: 0.4rem 0.8rem; display: flex; gap: 0.2rem; }
-  a { display: block; padding: 0.4rem 0.7rem; border-radius: 8px; color: var(--text-dim); text-decoration: none; font-size: 0.9rem; white-space: nowrap; }
+  a { display: block; padding: 0.4rem 0.7rem; border-radius: 8px; color: #c3c8d4; text-decoration: none; font-size: 1rem; white-space: nowrap; }
   a:hover { background: var(--surface-hover); color: var(--text); }
   a[aria-current] { background: var(--surface-high); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
   @media (min-width: 1000px) {

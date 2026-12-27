@@ -22,7 +22,7 @@
 </span>
 
 <style>
-  .bars { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.15rem 0.5rem; font-size: 0.8rem; color: var(--text-dim); --own: var(--accent); }
+  .bars { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.15rem 0.5rem; font-size: 0.88rem; color: var(--text-dim); --own: var(--accent); }
   .weakness { --own: var(--bad); }
   .strength { --own: var(--good); }
   b { color: var(--text); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }

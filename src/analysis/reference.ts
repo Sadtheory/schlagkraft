@@ -85,6 +85,28 @@ const FITS: Record<Skill, Fit> = {
   savedGame: { base: -1.556, slope: -0.075, classical: -0.262, blitz: 0.169, bullet: 0.205, dispersion: 0.76 },
 }
 
+/**
+ * The same over the board, where players of the same strength make about half as many mistakes. log(rate) = base +
+ * slope * (rating - 1500) / 100, also on the scale of Lichess. Computed by scripts/board.mjs from the broadcasts of
+ * Lichess in November 2026 (https://database.lichess.org/#broadcasts, CC BY-SA 4.0).
+ */
+const BOARD: Record<Skill, readonly [base: number, slope: number]> = {
+  missedMate: [-3.464, -0.064], missedCapture: [-6.372, -0.059], missedFork: [-7.821, -0.064], allowedMate: [-8.548, -0.064], hungPiece: [-6.104, -0.059],
+  allowedFork: [-6.789, -0.109], opening: [-3.328, -0.158], development: [-4.625, -0.152], kingInCentre: [-2.432, -0.135], centrePawns: [-5.139, -0.147],
+  flankPawns: [-5.318, -0.165], inBook: [-6.719, -0.158], afterBook: [-3.456, -0.192], middlegame: [-2.219, -0.059], attack: [-2.069, -0.043],
+  defence: [-2.329, -0.021], quiet: [-2.177, -0.073], transition: [-2.294, -0.057], tacticalMistake: [-3.061, -0.064], positionalMistake: [-3.242, -0.048],
+  badTrade: [-5.409, -0.074], badPawnMove: [-3.997, -0.07], midMate: [-8.023, -0.064], midMaterial: [-4.897, -0.06], midFork: [-5.914, -0.115],
+  midPin: [-7.535, -0.064], midDiscovered: [-6.76, -0.064], midRecapture: [-6.08, -0.034], midCheck: [-5.154, -0.054], midCapture: [-3.653, -0.061],
+  midPawnLost: [-5.512, -0.059], midPawnMissed: [-6.114, -0.027], midTradeAllowed: [-4.869, -0.088], midTradeMissed: [-5.692, -0.053], midPawnTrade: [-5.545, -0.077],
+  midDefender: [-7.597, -0.061], midSacrifice: [-5.556, -0.037], midCounter: [-7.808, -0.061], midMissed: [-4.178, -0.051], midAllowed: [-3.456, -0.071],
+  bishopForKnight: [-2.212, -0.074], knightForBishop: [-2.475, -0.074], minorTrade: [-2.954, -0.074], rookTrade: [-3.037, -0.074], queenTrade: [-2.945, -0.074],
+  missedPlan: [-3.126, -0.056], missedLever: [-4.395, -0.064], badLever: [-4.894, -0.039], missedPawnPush: [-4.282, -0.066], missedFile: [-5.112, -0.058],
+  missedOutpost: [-6.716, -0.02], missedTrade: [-4.991, -0.069], weakenedPawns: [-6.254, -0.022], weakenedKing: [-5.258, -0.053], endgame: [-2.904, -0.018],
+  pawnEndgame: [-4.026, -0.018], rookEndgame: [-2.998, -0.047], rookMinorEndgame: [-2.809, -0.029], bishopEndgame: [-3.213, -0.012], knightEndgame: [-3.288, -0.018],
+  bishopKnightEndgame: [-2.58, -0.095], queenEndgame: [-3.475, 0.058], queenRookEndgame: [-2.693, -0.021], queenMinorEndgame: [-2.722, -0.005], timeTrouble: [-4.607, 0.042],
+  hasty: [-6.826, -0.015], wastedWin: [-1.341, -0.066], savedGame: [-2.239, 0.021],
+}
+
 /** By how much players of the same rating differ in each skill, computed by scripts/forecast.mjs */
 const SPREADS: Record<Skill | 'tactician' | 'strategist' | 'clock', number> = {
   missedMate: 0.19, missedCapture: 0.25, missedFork: 0.23, allowedMate: 0.15, hungPiece: 0.30, allowedFork: 0.16, opening: 0.25, development: 0.49,
@@ -110,6 +132,13 @@ export function likelyFor(skill: keyof typeof SPREADS, { ratio, error }: { ratio
   return ratio === null ? null : likelyRatio(ratio, error, SPREADS[skill])
 }
 
+/** The same with the uncertainty that is left */
+export function forecastFor(skill: Skill, { ratio, error }: { ratio: number | null; error: number }): { ratio: number; error: number } | null {
+  if (ratio === null) return null
+  const spread = SPREADS[skill]
+  return { ratio: likelyRatio(ratio, error, spread), error: (spread * error) / Math.hypot(spread, error) }
+}
+
 /** Variance of a count compared with its expected value */
 export function dispersionOf(skill: Skill): number {
   return Math.max(1, FITS[skill].dispersion)
@@ -123,13 +152,23 @@ export function chanceOfAny(skill: Skill, expected: number): number {
 
 /** The fit is only known in this range */
 const RANGE = [800, 2200] as const
+/** Elo 1400 to 2300 of today */
+const BOARD_RANGE = [1300, 2600] as const
+
+/** Where and how fast a game was played */
+export type Setting = Speed | 'board'
+
+const within = (rating: number, [low, high]: readonly [number, number]) => Math.max(low, Math.min(high, rating))
 
 /** Typical cases per exposure, see `Observation` */
-export function expectedRate(skill: Skill, speed: Speed, rating: number): number {
+export function expectedRate(skill: Skill, speed: Setting, rating: number): number {
+  if (speed === 'board') {
+    const [base, slope] = BOARD[skill]
+    return Math.exp(base + (slope * (within(rating, BOARD_RANGE) - 1500)) / 100)
+  }
   const fit = FITS[skill]
   const offset = speed === 'correspondence' ? fit.classical : speed === 'rapid' || speed === 'unknown' ? 0 : fit[speed]
-  const r = Math.max(RANGE[0], Math.min(RANGE[1], rating))
-  return Math.exp(fit.base + (fit.slope * (r - 1500)) / 100 + offset)
+  return Math.exp(fit.base + (fit.slope * (within(rating, RANGE) - 1500)) / 100 + offset)
 }
 
 /** By what factor the rate changes for players who are this many points stronger */

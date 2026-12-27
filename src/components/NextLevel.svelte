@@ -80,7 +80,7 @@
 </section>
 
 <style>
-  ol { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; }
+  ol { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.25rem), 1fr)); gap: 1rem; }
   .card { align-content: start; font-size: 0.95rem; }
   li:first-child { border-color: var(--accent); }
   a { color: var(--accent); }

@@ -5,6 +5,7 @@
   import { plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { readStored, writeStored } from '../state/stored'
+  import { markFetched } from '../state/updates.svelte'
 
   interface Props {
     site: 'lichess' | 'chesscom'
@@ -41,6 +42,7 @@
     try {
       const games = await load(user, { max, signal: controller.signal, onProgress: (n) => (progress = n) })
       writeStored(`user-${site}`, user)
+      markFetched(site)
       const { added } = await library.add(games)
       message = {
         ok: true,

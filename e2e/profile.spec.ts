@@ -187,6 +187,92 @@ test('builds the own books into the weekly plan', async ({ page }) => {
   await expect(days).not.toContainText('Endspielbuch')
 })
 
+test('ticks units, keeps the week and measures the practice', async ({ page }) => {
+  await page.route('https://lichess.org/**', (route) => route.fulfill({ body: games.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
+  await page.goto('/')
+  const card = page.getByRole('form', { name: 'Lichess' })
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+  const plan = page.getByRole('region', { name: 'Dein Wochenplan' })
+  await expect(plan.getByRole('link', { name: 'Hängende Figur' }).first()).toBeVisible()
+  await plan.getByRole('checkbox', { name: 'Taktik an Tag 1 erledigt' }).check()
+  await expect(plan).toContainText(/Deine Woche läuft\.\s*1 von \d+ Einheiten erledigt/)
+  await expect(plan.getByLabel('Stunden pro Woche')).toHaveCount(0)
+
+  // The first tick was 100 days ago, so the recent games came after it
+  await page.evaluate((since) => {
+    const practice = JSON.parse(localStorage.getItem('schachplan-practice')!)
+    for (const p of Object.values(practice.skills) as { since: number }[]) p.since = since
+    localStorage.setItem('schachplan-practice', JSON.stringify(practice))
+  }, Date.now() - 100 * DAY)
+  await page.reload()
+  await expect(plan.getByRole('checkbox', { name: 'Taktik an Tag 1 erledigt' })).toBeChecked()
+  await plan.getByRole('button', { name: 'Woche abschließen' }).click()
+  await expect(plan.getByRole('checkbox', { name: 'Taktik an Tag 1 erledigt' })).not.toBeChecked()
+  await plan.getByRole('button', { name: 'Fortschritt' }).click()
+  await expect(plan.getByRole('list', { name: 'Geübte Bereiche' })).toContainText(/Figur eingestellt.*Besser geworden/s)
+  await expect(plan.getByRole('list', { name: 'Letzte Wochen' }).getByRole('listitem')).toHaveCount(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('leaves out games before a date', async ({ page }) => {
+  await page.route('https://lichess.org/**', (route) => route.fulfill({ body: games.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
+  await page.goto('/')
+  const card = page.getByRole('form', { name: 'Lichess' })
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+  const analysis = page.getByRole('region', { name: 'Analyse', exact: true })
+  const skills = page.getByRole('region', { name: 'Stärken und Schwächen' })
+  await expect(skills).toContainText('aus 160 Partien')
+  await analysis.getByLabel('Nur Partien ab einem Datum').check()
+  const from = new Date(Date.now() - 100 * DAY)
+  await analysis.getByLabel('Monat').selectOption(String(from.getMonth()))
+  await analysis.getByLabel('Jahr').selectOption(String(from.getFullYear()))
+  await expect(analysis).toContainText('80 ältere Partien zählen nirgends mit')
+  await expect(analysis).toContainText('80 von 80 Partien analysiert')
+  await expect(skills).toContainText('aus 80 Partien')
+  await page.reload()
+  await expect(skills).toContainText('aus 80 Partien')
+  await analysis.getByLabel('Nur Partien ab einem Datum').uncheck()
+  await expect(skills).toContainText('aus 160 Partien')
+})
+
+test('gets new games by itself', async ({ page }) => {
+  let list = games.slice(1)
+  const asked: string[] = []
+  await page.route('https://lichess.org/**', (route) => {
+    asked.push(route.request().url())
+    return route.fulfill({ body: list.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } })
+  })
+  await page.goto('/')
+  const card = page.getByRole('form', { name: 'Lichess' })
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+  const list1 = page.getByRole('heading', { name: '159 Partien' })
+  await expect(list1).toBeVisible()
+  // Shown as soon as everything is stored
+  await expect(card.getByRole('status')).toContainText('159 neue Partien')
+  list = [games[0]]
+  // Not again right after the import
+  await page.reload()
+  await expect(list1).toBeVisible()
+  expect(asked).toHaveLength(1)
+
+  const hoursAgo = () => page.evaluate(() => localStorage.setItem('schachplan-fetched-lichess', '0'))
+  await hoursAgo()
+  await page.reload()
+  await expect(page.getByText('1 neue Partie von Lichess.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '160 Partien' })).toBeVisible()
+  expect(new URL(asked[1]).searchParams.get('since')).not.toBeNull()
+
+  await page.locator('summary', { hasText: 'Partien holen' }).click()
+  await page.getByLabel(/beim Öffnen der Seite selbst holen/).uncheck()
+  await hoursAgo()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '160 Partien' })).toBeVisible()
+  expect(asked).toHaveLength(2)
+})
+
 test('shows over-the-board and online games side by side', async ({ page }) => {
   await page.route('https://lichess.org/**', (route) => route.fulfill({ body: games.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
   await page.goto('/')

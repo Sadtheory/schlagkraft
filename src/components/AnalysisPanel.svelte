@@ -15,10 +15,19 @@
   const share = $derived.by(() => {
     const weights = weighGames(library.games, now)
     const sum = (games: typeof open) => games.reduce((s, g) => s + weights.get(g.id)!, 0)
-    return open.length ? 1 - sum(open) / sum(library.games) : 1
+    return open.length ? 1 - sum(open) / sum(library.games) : +(library.games.length > 0)
   })
   const remaining = $derived(analysis.timeFor(waiting.reduce((sum, g) => sum + g.moves.length, 0)))
   const failed = $derived(open.filter((g) => analysis.skipped.has(g.id)).length)
+
+  const left = $derived(library.all.length - library.games.length)
+  const undated = $derived(library.from.on ? library.games.filter((g) => g.playedAt === null).length : 0)
+  const years = $derived.by(() => {
+    const now = new Date().getFullYear()
+    const first = library.all.reduce((min, g) => (g.playedAt === null ? min : Math.min(min, new Date(g.playedAt).getFullYear())), Math.min(now, library.from.year))
+    return Array.from({ length: now - first + 1 }, (_, i) => now - i)
+  })
+  const months = $derived(Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString(locale(), { month: 'long' })))
 
   const LEVELS: { level: Depth; name: () => string; text: () => string }[] = [
     { level: 1, name: () => t('Schnell', 'Quick'), text: () => t('für einen ersten Überblick', 'for a first overview') },
@@ -74,6 +83,23 @@
       </div>
       {#if analysis.msPerPly === null}<p class="note">{t('Die Zeiten sind grob geschätzt. Nach der ersten Partie werden sie an deinen Rechner angepasst.', 'The times are rough estimates. After the first game they are adapted to your computer.')}</p>{/if}
     </fieldset>
+    <fieldset>
+      <legend>{t('Zeitraum', 'Period')}</legend>
+      <div class="from">
+        <label class="check"><input type="checkbox" checked={library.from.on} onchange={(e) => library.setFrom({ ...library.from, on: e.currentTarget.checked })} /> {t('Nur Partien ab einem Datum', 'Only games from a date on')}</label>
+        {#if library.from.on}
+          <select aria-label={t('Monat', 'Month')} value={library.from.month} onchange={(e) => library.setFrom({ ...library.from, month: Number(e.currentTarget.value) })}>{#each months as name, i (i)}<option value={i}>{name}</option>{/each}</select>
+          <select aria-label={t('Jahr', 'Year')} value={library.from.year} onchange={(e) => library.setFrom({ ...library.from, year: Number(e.currentTarget.value) })}>{#each years as year (year)}<option value={year}>{year}</option>{/each}</select>
+        {/if}
+      </div>
+      {#if library.from.on}
+        <p class="note">
+          {#if left}{t(`${plural(left, 'ältere Partie zählt', 'ältere Partien zählen', '', '')} nirgends mit. Gelöscht wird nichts.`, `${plural(left, '', '', 'older game does', 'older games do')} not count anywhere. Nothing is deleted.`)}{:else}{t('Keine Partie ist älter.', 'No game is older.')}{/if}
+          {#if undated}{t(`${plural(undated, 'Partie', 'Partien', '', '')} ohne Datum ${undated === 1 ? 'zählt' : 'zählen'} weiter mit.`, `${plural(undated, '', '', 'game', 'games')} without a date still ${undated === 1 ? 'counts' : 'count'}.`)}{/if}
+        </p>
+      {/if}
+    </fieldset>
+    {#if !library.games.length}<p class="bad" role="status">{t('In diesem Zeitraum liegt keine Partie. Wähle ein früheres Datum.', 'There is no game in this period. Choose an earlier date.')}</p>{/if}
     {#if analysis.engineFailed}
       <p class="bad" role="alert">{t('Stockfish läuft in diesem Browser gerade nicht. Lade die Seite neu oder versuche es noch einmal.', 'Stockfish is not working in this browser right now. Reload the page or try again.')}</p>
     {/if}
@@ -106,7 +132,9 @@
 
 <style>
   .row { align-items: center; }
-  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0.6rem; }
+  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.375rem), 1fr)); gap: 0.6rem; }
+  .from { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+  .card .from select { width: auto; }
   .levels .check { align-items: start; }
   .levels input { margin-top: 0.3rem; accent-color: var(--accent); }
   .bar { height: 8px; border-radius: 4px; background: var(--surface-high); overflow: hidden; }

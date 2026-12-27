@@ -24,6 +24,8 @@ export async function request(url: string, init?: RequestInit): Promise<Response
 
 export interface FetchOptions {
   max: number
+  /** only games from this time on, ms since 1970 */
+  since?: number
   signal?: AbortSignal
   onProgress?: (count: number) => void
 }

@@ -1,6 +1,7 @@
 // How somebody plays compared with others, in which games it works, and how the own openings do.
 
-import type { Color, Game, Speed } from '../model/game'
+import type { Color, Game } from '../model/game'
+import type { Setting } from './reference'
 import { DEVIATION, openingChances, openingOf, typicalChances, type OpeningBook } from './openings'
 import type { Skill, observe } from './skills'
 import values from './style-values.json'
@@ -32,8 +33,8 @@ const FITS = values.traits as Record<Trait, TraitFit>
 const OPENINGS = values.openings as Record<Color, Record<string, OpeningStyle>>
 
 /** Difference of one game to a typical one, in units of the scatter between games */
-export function deviation(trait: Trait, value: number, rating: number, speed: Speed, color: Color, fit: TraitFit = FITS[trait]): number {
-  const offset = speed === 'classical' || speed === 'correspondence' ? fit.classical : speed === 'blitz' ? fit.blitz : speed === 'bullet' ? fit.bullet : 0
+export function deviation(trait: Trait, value: number, rating: number, speed: Setting, color: Color, fit: TraitFit = FITS[trait]): number {
+  const offset = speed === 'board' || speed === 'classical' || speed === 'correspondence' ? fit.classical : speed === 'blitz' ? fit.blitz : speed === 'bullet' ? fit.bullet : 0
   const r = Math.max(800, Math.min(2200, rating))
   return (value - fit.base - (fit.slope * (r - 1500)) / 100 - offset - (color === 'white' ? fit.white : 0)) / fit.sd
 }
@@ -79,7 +80,7 @@ export interface StyleRow {
   weight: number
   /** on the scale of Lichess */
   rating: number
-  speed: Speed
+  speed: Setting
   /** the measured skills of this game */
   seen?: ReturnType<typeof observe>
 }

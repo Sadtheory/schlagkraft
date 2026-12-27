@@ -49,6 +49,14 @@ describe('backup', () => {
     expect(books('x')).toBeUndefined()
   })
 
+  it('checks practice and start date', () => {
+    const read = (settings: object) => readBackup(written({ settings }))!.settings
+    const good = { practice: { skills: { hungPiece: { since: 5, minutes: 30 } }, weeks: [{ started: 1, minutes: 2, planned: 3 }] }, 'games-from': { on: true, year: 2023, month: 4 } }
+    expect(read(good)).toEqual(good)
+    for (const practice of [{}, { skills: { other: { since: 5, minutes: 3 } }, weeks: [] }, { skills: {}, weeks: [{ started: 1 }] }]) expect(read({ practice })).toEqual({})
+    for (const from of [{ on: true, year: 2023, month: 12 }, { on: 1, year: 2023, month: 1 }, 5]) expect(read({ 'games-from': from })).toEqual({})
+  })
+
   it('keeps the later progress of each puzzle', () => {
     const known = new Map([['a', { id: 'a', box: 1, due: 50 }], ['b', { id: 'b', box: 1, due: 500 }], ['c', { id: 'c', box: 0, due: 0, dropped: true }]])
     const incoming = ['a', 'b', 'c', 'd'].map((id) => ({ id, box: 2, due: 100 }))

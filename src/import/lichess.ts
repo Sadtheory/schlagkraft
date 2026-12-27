@@ -80,8 +80,8 @@ export function fromLichess(g: LichessGame, username: string): Game | null {
 }
 
 /** Streams the latest games, about 20 per second without a login */
-export async function fetchLichess(username: string, { max, signal, onProgress }: FetchOptions): Promise<Game[]> {
-  const query = new URLSearchParams({ max: String(max), moves: 'true', opening: 'true', clocks: 'true', evals: 'true' })
+export async function fetchLichess(username: string, { max, since, signal, onProgress }: FetchOptions): Promise<Game[]> {
+  const query = new URLSearchParams({ max: String(max), moves: 'true', opening: 'true', clocks: 'true', evals: 'true', ...(since !== undefined && { since: String(Math.max(0, Math.floor(since))) }) })
   const response = await request(`https://lichess.org/api/games/user/${encodeURIComponent(username)}?${query}`, {
     headers: { Accept: 'application/x-ndjson' },
     signal,

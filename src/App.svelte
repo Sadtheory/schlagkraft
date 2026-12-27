@@ -11,17 +11,20 @@
   import Plan from './components/Plan.svelte'
   import Skills from './components/Skills.svelte'
   import Style from './components/Style.svelte'
+  import Updates from './components/Updates.svelte'
   import Training from './components/Training.svelte'
   import { analysis } from './state/analysis.svelte'
   import { language, t } from './state/i18n.svelte'
   import { library } from './state/library.svelte'
+  import { updates } from './state/updates.svelte'
   import { profile } from './state/profile.svelte'
 
   profile.preload()
   let importing = $state(true)
   void library.load().then(() => {
-    importing = !library.games.length
+    importing = !library.all.length
     analysis.resume()
+    void updates.run()
   })
 
   /** The import is folded after the first visit */
@@ -30,7 +33,7 @@
   }
 
   // Without games there is nothing else to do
-  const empty = $derived(library.loaded && !library.games.length)
+  const empty = $derived(library.loaded && !library.all.length)
   $effect(() => {
     if (empty) importing = true
   })
@@ -52,6 +55,8 @@
     <p class="bad" role="alert">{t('Dein Browser speichert die Partien nicht. Nach dem Neuladen sind sie weg.', 'Your browser does not store the games. They are gone after a reload.')}</p>
   {/if}
 
+  <Updates />
+
   {#if library.loaded}
     <section aria-labelledby="import">
       <!-- Open for the first visit. It stays open after an import, so that the message can be read. -->
@@ -63,39 +68,41 @@
           <PgnImport />
           <Backup />
         </div>
+        <label class="check auto"><input type="checkbox" checked={updates.enabled} onchange={(e) => updates.setEnabled(e.currentTarget.checked)} /> {t('Neue Partien von Lichess und Chess.com beim Öffnen der Seite selbst holen', 'Get new games from Lichess and Chess.com by itself when the page is opened')}</label>
       </details>
     </section>
   {/if}
 
+  {#if library.loaded && library.all.length}<AnalysisPanel />{/if}
   {#if library.loaded && library.games.length}
-    <AnalysisPanel />
     <Training />
     <Skills />
     <Style />
     <NextLevel />
     <Plan />
     <Books />
-    <Overview />
   {/if}
+  {#if library.loaded && library.all.length}<Overview />{/if}
 </main>
 </div>
 
 <Footer />
 
 <style>
-  header { display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem max(1.2rem, calc(50vw - 620px)); border-bottom: 1px solid var(--border); }
+  header { display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem max(1.2rem, calc(50vw - 38.75rem)); border-bottom: 1px solid var(--border); }
   h1 { font-size: 1.2rem; margin: 0; }
   .languages { margin-left: auto; display: flex; gap: 0.2rem; }
-  .languages button { padding: 0.25rem 0.6rem; font-size: 0.82rem; background: none; border-color: transparent; color: var(--text-dim); }
+  .languages button { padding: 0.25rem 0.6rem; font-size: 0.88rem; background: none; border-color: transparent; color: var(--text-dim); }
   .languages button[aria-pressed='true'] { background: var(--surface-high); color: var(--text); }
-  .page { max-width: 1240px; margin: 0 auto; }
+  .page { max-width: 77.5rem; margin: 0 auto; }
   main { min-width: 0; padding: 1.5rem 1.2rem 4rem; display: grid; gap: 2.2rem; }
   main > :global(*) { min-width: 0; }
   summary { cursor: pointer; }
   summary h2 { display: inline; }
   details[open] > summary { margin-bottom: 0.9rem; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; align-items: start; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(16.25rem, 1fr)); gap: 1rem; align-items: start; }
+  .auto { margin-top: 1rem; font-size: 0.95rem; }
   @media (min-width: 1000px) {
-    .page { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+    .page { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); }
   }
 </style>

@@ -116,6 +116,12 @@ Time needs clocks in the game, hasty mistakes also the time control. Over-the-bo
 
 Openings (`src/analysis/openings.ts`) are recognised by position with the free [list of Lichess](https://github.com/lichess-org/chess-openings) (CC0, `node scripts/openings.mjs` updates it). They are judged by the winning chances after ten moves, compared with the usual value of the same opening and colour, from eight games on. Collective names such as "King's Pawn Game" cover very different lines, so their verdict says less. German names are in `src/components/opening-names.ts`. A test fails if an update of the list brings a name without one.
 
+## Which games count
+
+With "Only games from a date on" in the section Analysis older games are neither analysed nor counted anywhere (`games` in `src/state/library.svelte.ts`). They stay stored (`all`) and in the backup. Games without a date still count.
+
+When the page is opened, new games are loaded for accounts that were imported before, at most every 15 minutes (`src/state/updates.svelte.ts`). They are analysed at once if everything before was. A checkbox in the import turns it off.
+
 ## Amount and comparison
 
 The page answers two questions separately. "Where do most mistakes happen?" counts all mistakes by kind and by phase, without weights and without other players (`totals` in `src/analysis/profile.ts`). This shows where there is most to gain. "What do you do differently from equally strong players?" shows strengths and weaknesses. Each skill has two bars with the weighted rate of the player and of others, in percent: the share of the games in which it happens at least once, or the share of the chances, for example of the trades of the same kind. The share of others is moved to the games of the player, so that it fits to the ratio (`rateOf`). The areas can be sorted by comparison or by amount.
@@ -128,9 +134,17 @@ The rates are compared with players of the same rating and time control (`src/an
 node scripts/reference.mjs games.ndjson
 ```
 
-Known limits of the comparison: Ratings from elsewhere are moved to the Lichess scale. For Chess.com the offset comes from the player's own ratings on both sites, with the same time control in the same half year, and is pulled towards the rough average of +200 (`ownOffsets`). Over the board it is always +300 on the scale before the raises (see below): that rating already contains nerves or more care, so the comparison is with players who are as strong there. Over-the-board games are compared with classical games on Lichess. The reference games are those that somebody had analysed, not a random sample.
+Known limits of the comparison: Ratings from elsewhere are moved to the Lichess scale. For Chess.com the offset comes from the player's own ratings on both sites, with the same time control in the same half year, and is pulled towards the rough average of +200 (`ownOffsets`). Over the board it is always +300 on the scale before the raises (see below): that rating already contains nerves or more care, so the comparison is with players who are as strong there. The reference games are those that somebody had analysed, not a random sample.
 
-A strength or weakness needs a difference of at least a quarter and 2.5 standard errors (`src/analysis/profile.ts`). With too few typical cases to expect, at least about six, the page says how many games are missing. Progress compares the last three months with the time before, against one fixed rating, so that a rising rating does not hide it.
+Over-the-board games have rates of their own (`BOARD`), from 14,517 sides of 3,875 players with Elo 1400 to 2300 in the [broadcasts of Lichess](https://database.lichess.org/#broadcasts) of November 2026 (CC BY-SA 4.0), at least 45 minutes per player. They make about half as many mistakes as players of the same strength in classical games online. Before that, over-the-board games were compared with the online ones, and 585 players with at least five games got 492 strengths and 1 weakness. With the own rates, taken from other players, it is 3 and 6, and the error of the prediction falls by half. To compute them again from the unpacked file:
+
+```
+node scripts/board.mjs broadcasts.pgn
+```
+
+Players in broadcasts may be a little more serious than others at a club.
+
+A strength or weakness needs a difference of at least a quarter, a weakness also 2.5 and a strength 2.25 standard errors (`src/analysis/profile.ts`). With too few typical cases to expect, at least about six, the page says how many games are missing. Progress compares the last three months with the time before, against one fixed rating, so that a rising rating does not hide it.
 
 As a check, 1166 games of the reference players counted as those of one player give 0.8 to 1.1 for most skills. Only the rarest ones scatter more (0.6 to 1.7, none of them certain). In 48 games analysed both by Lichess and here, 63 of the 65 named mistakes of Lichess were named the same here, and 9 more were found only here.
 
@@ -147,7 +161,7 @@ A part of every measured difference is chance and does not come back. So the wor
 | Pulled towards 1, the same spread for all skills | 88% |
 | Pulled towards 1, spread by skill (used) | 83% |
 
-Of the weaknesses found in the older half (92) 84% were on the same side in the newer half, of the strengths (44) 93%. Games dealt out at random still give 13 weaknesses and 3 strengths, so about one weakness in seven is chance. Stricter limits did not help: they lost more real weaknesses than false ones. Not tested: games over the board, and players outside these ratings. A small part of the games is also in the reference.
+Of the weaknesses found in the older half (92) 84% were on the same side in the newer half, of the strengths (71) 94%, of the strengths that name a type of player (42) 93%. Games dealt out at random still give 13 weaknesses and 8 strengths, so about one weakness in seven and one strength in nine is chance. Stricter limits did not help: they lost more real weaknesses than false ones. The limit for strengths is a compromise: with 2.5 standard errors 44 were found and 3 by chance, with 2 it was 101 and 16, and only 85% of the types held. Not tested: games over the board, and players outside these ratings. A small part of the games is also in the reference.
 
 ### What is shown at once
 
@@ -196,7 +210,7 @@ What an opening leads to comes from games of other players, only sound ones with
 
 ## Backup
 
-Games with their analysis, training progress, own books and settings can be saved to a JSON file and loaded in another browser (`src/state/backup.ts`). Loading adds to what is there. Every entry is checked first, moves have to be legal and links have to lead to Lichess or Chess.com.
+Games with their analysis, training progress, practice, own books and settings can be saved to a JSON file and loaded in another browser (`src/state/backup.ts`). Loading adds to what is there. Every entry is checked first, moves have to be legal and links have to lead to Lichess or Chess.com.
 
 Database and settings still carry the first name of the project, `schachplan`, because a new one would lose stored games.
 
@@ -228,6 +242,12 @@ The progress is stored in IndexedDB under the moves that lead to the position, s
 - Weaknesses without puzzles on Lichess, for example wrong trades, are practised with the own mistakes of that kind (`src/training/topics.ts`), at most two per week. The longest units go to them. In turn with them comes the most frequent mistake of the middlegame, whether or not others make it as often. Wrong trades are mixed with missed ones, because otherwise the answer would always be not to trade.
 - Without a proven weakness the plan works on the levers for the next level instead.
 - The own books (tab "My books", `src/plan/reading.ts`) appear where their topic fits, with the page to go on from. A tactics book takes turns with the Lichess puzzles for the weaknesses and replaces the mixed ones. A book about strategy or trades gets 10% of the time, half of it from games and half from tactics. Several books about one topic take turns, finished ones are left out.
+
+The first tick starts the week (`src/plan/week.ts`). From then on the plan stays as it is until the week is finished, whatever new games or settings say.
+
+### Does the practice help?
+
+For each practised skill `src/analysis/effect.ts` compares the games since the first tick with the year before. A weakness is chosen because its number was high, and part of that was bad luck, so later games look better even without any practice. Therefore the comparison is not with the old number but with the forecast from it (see above). "Better" needs two standard errors. It cannot tell the reason.
 
 ### Next level
 

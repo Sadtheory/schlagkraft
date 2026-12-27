@@ -135,7 +135,7 @@
 {/if}
 
 <style>
-  .round { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 1.2rem; align-items: start; --board: 460px; }
+  .round { display: grid; grid-template-columns: minmax(0, 28.75rem) minmax(0, 1fr); gap: 1.2rem; align-items: start; --board: 28.75rem; }
   .empty { aspect-ratio: 1; background: var(--surface); border-radius: 6px; }
   .side { display: grid; gap: 0.6rem; }
   .side p { margin: 0 0 0.3rem; }

@@ -278,14 +278,14 @@
   .change { margin: 0.8rem 0; }
   .row { margin-bottom: 0.8rem; }
   .scroll { overflow-x: auto; margin-bottom: 0.8rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
   th { text-align: left; color: var(--text-dim); font-weight: 500; }
   th, td { padding: 0.4rem 0.8rem 0.4rem 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-  h4 { margin: 0 0 0.5rem; font-size: 0.9rem; }
+  h4 { margin: 0 0 0.5rem; font-size: 0.95rem; }
   ul { margin: 0 0 0.8rem; }
-  .traits { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1.1rem 2rem; }
-  .traits li { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; font-size: 0.9rem; color: var(--text-dim); align-content: start; }
+  .traits { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(18.125rem, 1fr)); gap: 1.1rem 2rem; }
+  .traits li { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; font-size: 0.95rem; color: var(--text-dim); align-content: start; }
   .high { text-align: right; }
   .strong { color: var(--text); font-weight: 600; }
   .scale { grid-column: 1 / -1; position: relative; height: 6px; margin: 4px 0; border-radius: 3px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--text-dim) 0 calc(50% + 1px), transparent 0) var(--surface-high); }

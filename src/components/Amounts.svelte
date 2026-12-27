@@ -35,11 +35,11 @@
 </div>
 
 <style>
-  .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 0.8rem; }
+  .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(16.25rem, 1fr)); gap: 1rem; margin-bottom: 0.8rem; }
   .card { align-content: start; }
-  h4 { margin: 0 0 0.5rem; font-size: 0.85rem; font-weight: 500; color: var(--text-dim); }
+  h4 { margin: 0 0 0.5rem; font-size: 0.9rem; font-weight: 500; color: var(--text-dim); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
-  li { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 0.6rem; font-size: 0.9rem; }
+  li { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 0.6rem; font-size: 0.95rem; }
   .number { color: var(--text-dim); font-variant-numeric: tabular-nums; }
   b { color: var(--text); }
   .track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--surface-high); }

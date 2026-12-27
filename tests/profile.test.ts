@@ -47,6 +47,14 @@ describe('reference', () => {
     }
   })
 
+  it('expects fewer mistakes over the board, the fewer the stronger', () => {
+    for (const rating of [1300, 1600, 2000]) expect(expectedRate('tacticalMistake', 'board', rating)).toBeLessThan(0.75 * expectedRate('tacticalMistake', 'classical', rating))
+    expect(expectedRate('hungPiece', 'board', 1400)).toBeGreaterThan(expectedRate('hungPiece', 'board', 2200))
+    // The same queen lost says more over the board
+    const rated = { myRating: 1400 }
+    expect(hung(many(60, 6, { ...rated, source: 'otb' })).ratio!).toBeGreaterThan(2 * hung(many(60, 6, { myRating: 1700, speed: 'classical' })).ratio!)
+  })
+
   it('moves other ratings to the scale of Lichess', () => {
     expect([toLichess(1500, 'lichess'), toLichess(1500, 'chesscom'), toLichess(1500, 'otb')]).toEqual([1500, 1700, 1800])
   })
@@ -57,6 +65,8 @@ describe('verdictOf', () => {
     expect(verdictOf({ ratio: 2, error: 0.2 })).toBe('weakness')
     expect(verdictOf({ ratio: 0.4, error: 0.2 })).toBe('strength')
     expect(verdictOf({ ratio: 1.3, error: 0.2 })).toBe('unclear')
+    // Strengths need a little less certainty
+    expect([verdictOf({ ratio: 0.53, error: 0.2 }), verdictOf({ ratio: 1.47, error: 0.2 })]).toEqual(['strength', 'unclear'])
     expect(verdictOf({ ratio: 0.5, error: 0.3 })).toBe('unclear')
     expect(verdictOf({ ratio: 1.1, error: 0.01 })).toBe('typical')
     expect(verdictOf({ ratio: 3, error: 0.6 })).toBe('unknown')

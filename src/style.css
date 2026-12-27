@@ -6,12 +6,13 @@
   --surface-hover: #242a38;
   --border: #2a3040;
   --text: #e7e9ef;
-  --text-dim: #9198aa;
+  --text-dim: #a5acbd;
   --accent: #7c9cff;
   --good: #4ade80;
   --bad: #f87171;
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-  font-size: 15px;
+  /* 16px on small screens, 18 at 1920 and 20 at 2560. All widths are in rem and grow with it. */
+  font-size: clamp(100%, 0.8rem + 0.28vw, 125%);
   line-height: 1.5;
   color: var(--text);
   background: var(--ground);
@@ -42,19 +43,20 @@ button:hover:not(:disabled), .button:hover { background: var(--surface-hover); }
 .primary { background: var(--accent); border-color: var(--accent); color: #0d0f14; font-weight: 600; }
 .primary:hover:not(:disabled) { background: #97b0ff; }
 .danger { border-color: var(--bad); color: var(--bad); }
-.link { background: none; border: none; padding: 0; color: var(--text-dim); font-size: 0.85rem; text-decoration: underline; }
+.link { background: none; border: none; padding: 0; color: var(--text-dim); font-size: 0.9rem; text-decoration: underline; }
 .link:hover:not(:disabled) { background: none; color: var(--text); }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem; display: grid; gap: 0.8rem; min-width: 0; }
-.card label:not(.check, .button) { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--text-dim); }
+.card label:not(.check, .button) { display: grid; gap: 0.25rem; font-size: 0.9rem; color: var(--text-dim); }
 .card label > input:not([type]), .card select { font-size: 1rem; color: var(--text); width: 100%; }
 .card p { margin: 0; }
-.note { font-size: 0.85rem; color: var(--text-dim); }
+.note { font-size: 0.9rem; color: var(--text-dim); }
 .good { color: var(--good); }
 .bad { color: var(--bad); }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 fieldset { border: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; min-width: 0; }
+input[type='checkbox'], input[type='radio'] { width: 1.05rem; height: 1.05rem; flex: none; }
 legend { padding: 0; margin-bottom: 0.4rem; }
 .check { display: flex; align-items: center; gap: 0.5rem; overflow-wrap: anywhere; }
 .file { display: block; text-align: center; }

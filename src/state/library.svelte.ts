@@ -1,9 +1,24 @@
 import { depthOf, mergeGames, type Depth, type Game, type Source } from '../model/game'
 import type { Analysis } from '../analysis/analyse'
 import { deleteGames, loadGames, putGames, updateGame } from './db'
+import { isStartDate, startOf, type StartDate } from './start-date'
+import { readStored, writeStored } from './stored'
+
+function storedStart(): StartDate {
+  const stored = readStored<unknown>('games-from', null)
+  return isStartDate(stored) ? stored : { on: false, year: new Date().getFullYear() - 1, month: 0 }
+}
 
 class Library {
-  games = $state.raw<Game[]>([])
+  /** everything that is stored */
+  all = $state.raw<Game[]>([])
+  from = $state.raw<StartDate>(storedStart())
+  /** games that count. Without a date nobody knows whether they are older. */
+  games = $derived.by(() => {
+    if (!this.from.on) return this.all
+    const start = startOf(this.from)
+    return this.all.filter((g) => g.playedAt === null || g.playedAt >= start)
+  })
   loaded = $state(false)
   /** set when the browser refuses storage, for example in some private windows */
   storageFailed = $state(false)
@@ -12,18 +27,23 @@ class Library {
 
   async load(): Promise<void> {
     try {
-      this.games = mergeGames([], await loadGames()).games
+      this.all = mergeGames([], await loadGames()).games
     } catch {
       this.storageFailed = true
     }
     this.loaded = true
   }
 
+  setFrom(from: StartDate): void {
+    this.from = from
+    writeStored('games-from', from)
+  }
+
   add(incoming: Game[]): Promise<{ added: number; duplicates: number }> {
     const run = this.#queue.then(async () => {
-      const { games, added, duplicates } = mergeGames(this.games, incoming)
+      const { games, added, duplicates } = mergeGames(this.all, incoming)
       const ids = new Set(incoming.map((g) => g.id))
-      this.games = games
+      this.all = games
       try {
         await putGames(games.filter((g) => ids.has(g.id)))
       } catch {
@@ -38,10 +58,10 @@ class Library {
   /** Adds an analysis made here. Ignored if the game was removed or already has one that is at least as precise. */
   saveAnalysis(id: string, { evals, best }: Analysis, depth: Depth): Promise<void> {
     const run = this.#queue.then(async () => {
-      const known = this.games.find((g) => g.id === id)
+      const known = this.all.find((g) => g.id === id)
       if (!known || depthOf(known) >= depth) return
       const game = { ...known, evals, best, depth }
-      this.games = this.games.map((g) => (g === known ? game : g))
+      this.all = this.all.map((g) => (g === known ? game : g))
       try {
         await updateGame(game)
       } catch {
@@ -54,8 +74,8 @@ class Library {
 
   remove(source: Source): Promise<void> {
     const run = this.#queue.then(async () => {
-      const ids = this.games.filter((g) => g.source === source).map((g) => g.id)
-      this.games = this.games.filter((g) => g.source !== source)
+      const ids = this.all.filter((g) => g.source === source).map((g) => g.id)
+      this.all = this.all.filter((g) => g.source !== source)
       try {
         await deleteGames(ids)
       } catch {
