@@ -21,6 +21,9 @@ export const THEMES: Record<Theme, () => string> = {
   mix: () => t('Gesunder Mix', 'Healthy mix'),
 }
 
+/** For the opening as long as theory is not worth the time */
+export const PRINCIPLES = () => t('Entwickle zuerst alle Leichtfiguren, kämpfe um das Zentrum und rochiere früh. Sieh dir nach jeder Partie an, wo du in den ersten zehn Zügen davon abgewichen bist.', 'First develop all minor pieces, fight for the centre and castle early. After each game look where you left these rules in the first ten moves.')
+
 export const HABITS: Partial<Record<Skill, () => string>> = {
   timeTrouble: () => t('Spiele mit Zuschlag pro Zug. Versuche, nach 20 Zügen noch die Hälfte der Zeit zu haben.', 'Play with an increment. Try to have half of your time left after 20 moves.'),
   hasty: () => t('Sieh vor jedem Zug nach, was der Gegner danach schlagen oder mit Schach angreifen kann. Auch wenn der Zug klar scheint.', 'Before each move check what the opponent can capture or check afterwards, even if the move seems obvious.'),

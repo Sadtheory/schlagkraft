@@ -13,7 +13,9 @@
   import { countsOf } from '../training/puzzles'
   import { puzzlesAbout } from '../training/topics'
   import { readStored, writeStored } from '../state/stored'
-  import { HABITS, THEMES } from './advice'
+  import { HABITS, PRINCIPLES, THEMES } from './advice'
+  import Zugkraft from './Zugkraft.svelte'
+  import { needsTheory, THEORY_FROM } from '../plan/theory'
   import Progress from './Progress.svelte'
   import OwnBooks from './OwnBooks.svelte'
   import { bookTitle, KIND_NAMES, abilityName, mistakeName, openingName, SKILL_NAMES, topicName } from './names'
@@ -50,6 +52,7 @@
   /** The first evaluation is still to come */
   const pending = $derived(!profile.current && library.games.some((g) => g.evals))
   const rating = $derived(profile.current?.rating ?? null)
+  const theory = $derived(needsTheory(profile.current?.board))
   /** Open puzzles for each topic of the week */
   const topics = $derived(
     new Map(
@@ -192,7 +195,7 @@
     <ul class="reasons">
       {#each plan.focuses as f (f.theme)}<li><strong>{THEMES[f.theme]()}</strong> <span class="note">{reason(f)}</span></li>{/each}
       {#each plan.phases as p (p)}<li><strong>{SKILL_NAMES[p]()}</strong> <span class="note">{t('bekommt mehr Zeit im Plan', 'gets more time in the plan')}</span></li>{/each}
-      {#each plan.openings as o (openingName(o))}<li><strong>{openingName(o)}</strong> <span class="note">{t('in Zugkraft zuerst wiederholen', 'repeat first in Zugkraft')}</span></li>{/each}
+      {#each plan.openings as o (openingName(o))}<li><strong>{openingName(o)}</strong> <span class="note">{#if theory}{t('zuerst wiederholen in', 'repeat first in')} <Zugkraft />{:else}{t('nach diesen Partien die Eröffnung mit den Grundregeln vergleichen', 'after these games compare the opening with the principles')}{/if}</span></li>{/each}
       {#each plan.habits as h (h)}<li><strong>{plan.aim === 'level' ? abilityName(h) : mistakeName(h)}</strong> <span class="note">{HABITS[h]!()}</span></li>{/each}
     </ul>
   {:else if pending}
@@ -236,7 +239,12 @@
               {:else if s.activity === 'endgame'}
                 {t('Lichess-Aufgaben', 'Lichess puzzles')} <a href="https://lichess.org/training/{plan.endgame}" target="_blank" rel="noreferrer">{ENDGAMES[plan.endgame]()}</a>.
               {:else if s.activity === 'openings'}
-                {t('Wiederhole dein Repertoire mit', 'Repeat your repertoire with')} <a href="https://github.com/Sadtheory/zugkraft" target="_blank" rel="noreferrer">Zugkraft</a>{#if plan.openings.length}, {t('zuerst', 'first')} {openingName(plan.openings[0])}{/if}.
+                {#if theory}
+                  {t('Wiederhole dein Repertoire mit', 'Repeat your repertoire with')} <Zugkraft />{#if plan.openings.length}, {t('zuerst', 'first')} {openingName(plan.openings[0])}{/if}.
+                  <span class="note">{t('Es wiederholt jeden Zug in wachsenden Abständen, bis er sitzt.', 'It repeats each move at growing intervals until you know it.')}</span>
+                {:else}
+                  {PRINCIPLES()} <span class="note">{t(`Züge auswendig zu lernen lohnt sich erst ab etwa ${THEORY_FROM}.`, `Learning moves by heart only pays from about ${THEORY_FROM} on.`)}</span>
+                {/if}
               {:else}{text(s)}{/if}
               {#if s.book && isDone(i, s) && books.has(s.book.title)}<label class="page">{t('Jetzt auf Seite', 'Now on page')} <input type="number" min="0" max={current(s.book).pages ?? MAX_PAGE} value={current(s.book).page} onchange={(e) => setPage(current(s.book!), e)} /></label>{/if}
             </li>

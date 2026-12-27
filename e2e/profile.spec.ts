@@ -363,12 +363,18 @@ test('shows the next level without any weakness, and books for the rating that i
   const level = page.getByRole('region', { name: 'Dein nächstes Level' })
   await expect(level).toContainText('Von etwa 1550 auf 1650')
   await expect(level).toContainText('Größter Hebel')
+  await expect(level).toContainText(/So übst du es: \S/)
 
   const books = page.getByRole('region', { name: 'Bücher und Kurse' })
   await expect(books).toContainText('grob geschätzt aus deinen Online-Wertungen')
+  // The estimate is about 1550, too early for opening theory
+  const zugkraft = page.getByRole('region', { name: 'Dein Wochenplan' }).getByRole('link', { name: 'Zugkraft' })
+  await expect(page.getByRole('region', { name: 'Dein Wochenplan' })).toContainText('Entwickle zuerst alle Leichtfiguren')
+  await expect(zugkraft).toHaveCount(0)
   await books.getByLabel('Deine heutige DWZ oder Elo').fill('1778')
   await books.getByLabel('Deine heutige DWZ oder Elo').blur()
   await expect(level).toContainText('Von etwa 1800 auf 1900')
+  await expect(zugkraft.first()).toHaveAttribute('href', 'https://zugkraft-production.up.railway.app/')
   await expect(books).toContainText('1001 Chess Exercises for Club Players')
   await expect(books).toContainText('entspricht deine heutige dort etwa 1590')
   await expect(books).toContainText('Alternative auf Deutsch')

@@ -9,6 +9,8 @@
   import { countsOf } from '../training/puzzles'
   import { puzzlesAbout, topicOf } from '../training/topics'
   import { mistakeName } from './names'
+  import Zugkraft from './Zugkraft.svelte'
+  import { needsTheory } from '../plan/theory'
   import { localName } from './opening-names'
 
   const TYPES: Record<PlayerType, { name: () => string; text: () => string }> = {
@@ -237,6 +239,10 @@
           </table>
         </div>
         <p class="note">{t('Hier stehen Eröffnungen, die du selbst wählst und in den letzten zwölf Monaten mindestens dreimal gespielt hast. „Erwartet“ folgt aus den Wertungen beider Spieler. Neuere Partien und Partien am Brett zählen mehr. Für das Ergebnis zählt auch, wie du nach zehn Zügen stehst.', 'These are openings you choose yourself and played at least three times in the last twelve months. “Expected” follows from the ratings of both players. Newer games and games over the board count more. The result also considers how you stand after ten moves.')}</p>
+
+        {#if needsTheory(profile.current?.board)}
+          <p>{t('Die Züge dazu lernst du mit', 'Learn the moves with')} <Zugkraft />, {t('einem kostenlosen Trainer. Er wiederholt jeden Zug in wachsenden Abständen, bis er sitzt.', 'a free trainer. It repeats each move at growing intervals until you know it.')}</p>
+        {/if}
 
         {#each style.changes as c (`${c.slot}-${c.name}`)}
           <div class="card change">

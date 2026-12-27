@@ -12,7 +12,7 @@ Finds strengths and weaknesses in your chess games and builds a weekly training 
 - [x] 4. Weekly plan with Lichess puzzle settings, books and courses
 - [x] 5. Own mistakes as puzzles with spaced repetition
 
-First target group: about 1000 to 2000 rating. Material in German and English. Openings are trained in [Zugkraft](https://github.com/Sadtheory/zugkraft).
+First target group: about 1000 to 2000 rating. Material in German and English. Openings are trained in [Zugkraft](https://zugkraft-production.up.railway.app/) ([code](https://github.com/Sadtheory/zugkraft)). It is only recommended from about 1720 on (1500 before the raises, `src/plan/theory.ts`), a rule of thumb. Below that the plan names the principles of the opening.
 
 ## Weighting
 
@@ -244,7 +244,7 @@ The progress is stored in IndexedDB under the moves that lead to the position, s
 - Tactics are spread over all days that have time left besides a game. Two units on weaknesses are followed by a mixed one.
 - Weaknesses choose the Lichess puzzle theme: mates `mateIn1` to `mateIn3` by rating, captures `hangingPiece`, forks `fork`, pins `pin`, discovered attacks `discoveredAttack`, defenders `capturingDefender`, sacrifices `sacrifice`, counterstrikes `intermezzo`. A weak motif replaces the group it belongs to. If at least 1.3 times the typical rate is to be expected, the plan starts with the level "Easier". Few saved games choose `defensiveMove`.
 - `kingsideAttack` for the own attack, `defensiveMove` for defending the king.
-- Weak endgames choose the Lichess theme of their material, `endgame` if there is none, weak openings come first in Zugkraft. Time trouble, hasty mistakes, wasted wins, the middlegame and the areas of the opening get a habit to practise, at most three at once. The first one is the resolution for the long games.
+- Weak endgames choose the Lichess theme of their material, `endgame` if there is none, weak openings come first in Zugkraft from the level on where theory is recommended. Time trouble, hasty mistakes, wasted wins, the middlegame and the areas of the opening get a habit to practise, at most three at once. The first one is the resolution for the long games.
 - Weaknesses without puzzles on Lichess, for example wrong trades, are practised with the own mistakes of that kind (`src/training/topics.ts`), at most two per week. The longest units go to them. In turn with them comes the most frequent mistake of the middlegame by the weight of the games, whether or not others make it as often. Wrong trades are mixed with missed ones, because otherwise the answer would always be not to trade.
 - Without a proven weakness the plan works on the levers for the next level instead.
 - The own books (tab "My books", `src/plan/reading.ts`) appear where their topic fits, with the page to go on from. A tactics book takes turns with the Lichess puzzles for the weaknesses and replaces the mixed ones. A book about strategy or trades gets 10% of the time, half of it from games and half from tactics. Several books about one topic take turns, finished ones are left out.
