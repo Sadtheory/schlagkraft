@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest'
+import type { OpeningResult } from '../src/analysis/openings'
+import type { Profile, SkillResult, Verdict } from '../src/analysis/profile'
+import { areaOf, type Skill } from '../src/analysis/skills'
+import { MATERIAL, materialFor, topicFor } from '../src/plan/material'
+import { buildPlan, focusesOf } from '../src/plan/plan'
+
+const none = { ratio: null, error: Infinity }
+const skill = (name: Skill, ratio: number, verdict: Verdict = 'weakness'): SkillResult => ({
+  rate: null, skill: name, area: areaOf(name), ratio, error: 0.1, count: 5, chances: 50, verdict, missingGames: 0, trend: 'unknown', recent: none, earlier: none, months: [], examples: [],
+})
+const profile = (skills: SkillResult[], rating: number | null = 1500, openings: OpeningResult[] = []): Profile => ({ games: 50, unrated: 0, mistakes: 0, unnamed: 0, rating, skills, openings })
+const HOURS = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 20, 40]
+const DAYS = [1, 2, 3, 4, 5, 6, 7]
+
+describe('focusesOf', () => {
+  it('takes only weaknesses, the largest first, and joins those with the same theme', () => {
+    const found = focusesOf([skill('missedFork', 1.3), skill('hungPiece', 2), skill('allowedFork', 1.4), skill('missedMate', 0.5, 'strength'), skill('missedCapture', 1.1, 'typical')], 1500)
+    expect(found).toEqual([
+      { theme: 'hangingPiece', difficulty: 'easier', because: ['hungPiece'] },
+      { theme: 'fork', difficulty: 'normal', because: ['allowedFork', 'missedFork'] },
+    ])
+  })
+
+  it('chooses the length of the mates by rating', () => {
+    expect([1000, 1500, 2000].map((r) => focusesOf([skill('missedMate', 2)], r)[0].theme)).toEqual(['mateIn1', 'mateIn2', 'mateIn3'])
+  })
+})
+
+describe('buildPlan', () => {
+  it('uses exactly the given time, evenly over the days, in units worth starting', () => {
+    for (const hours of HOURS) {
+      for (const days of DAYS) {
+        const plan = buildPlan(hours, days, profile([skill('hungPiece', 2)]))
+        const sums = plan.days.map((d) => d.reduce((s, x) => s + x.minutes, 0))
+        expect(plan.days).toHaveLength(days)
+        expect(sums.reduce((a, b) => a + b, 0)).toBe(Math.max(days * 10, hours * 60))
+        expect(Math.max(...sums) - Math.min(...sums)).toBeLessThanOrEqual(5)
+        for (const day of plan.days) {
+          expect(new Set(day.map((s) => s.activity)).size).toBe(day.length)
+          for (const s of day) expect(s.minutes).toBeGreaterThanOrEqual(10)
+        }
+      }
+    }
+  })
+
+  it('contains every activity in a normal week', () => {
+    const activities = new Set(buildPlan(5, 4, null).days.flat().map((s) => s.activity))
+    expect([...activities].sort()).toEqual(['endgame', 'openings', 'play', 'review', 'tactics'])
+  })
+
+  it('stays close to the intended split', () => {
+    const plan = buildPlan(10, 5, null)
+    const share = (a: string) => plan.days.flat().filter((s) => s.activity === a).reduce((sum, s) => sum + s.minutes, 0) / 600
+    expect(Math.abs(share('play') - 0.35)).toBeLessThan(0.12)
+    expect(Math.abs(share('tactics') - 0.3)).toBeLessThan(0.08)
+    expect(Math.abs(share('endgame') - 0.1)).toBeLessThan(0.06)
+  })
+
+  it('plans the longest game that fits, and none without time for one', () => {
+    const clocks = (hours: number, days: number) => buildPlan(hours, days, null).days.flat().flatMap((s) => s.clock ?? [])
+    expect(new Set(clocks(8, 4))).toEqual(new Set(['30+20']))
+    expect(new Set(clocks(4, 4))).toEqual(new Set(['15+10']))
+    expect(clocks(1, 4)).toEqual([])
+  })
+
+  it('mixes after two units on weaknesses', () => {
+    const themes = (skills: SkillResult[]) => buildPlan(6, 6, profile(skills)).days.map((d) => d.find((s) => s.focus)!.focus!.theme)
+    expect(themes([skill('hungPiece', 2), skill('missedFork', 1.5)])).toEqual(['hangingPiece', 'fork', 'mix', 'hangingPiece', 'fork', 'mix'])
+    expect(themes([skill('hungPiece', 2)])).toEqual(['hangingPiece', 'hangingPiece', 'mix', 'hangingPiece', 'hangingPiece', 'mix'])
+    expect(themes([])).toEqual(Array(6).fill('mix'))
+  })
+
+  it('gives weaknesses more time', () => {
+    const tactics = (p: Profile | null) => buildPlan(10, 5, p).days.flat().filter((s) => s.activity === 'tactics').reduce((sum, s) => sum + s.minutes, 0)
+    expect(tactics(profile([skill('hungPiece', 2), skill('missedFork', 2)]))).toBeGreaterThan(tactics(null))
+  })
+})
+
+describe('other weaknesses', () => {
+  const minutes = (p: Profile | null, activity: string) => buildPlan(20, 5, p).days.flat().filter((s) => s.activity === activity).reduce((sum, s) => sum + s.minutes, 0)
+  const weakOpening: OpeningResult = { name: 'Sicilian Defense', color: 'black', games: 20, score: 0.3, chances: 30, difference: -14, verdict: 'weakness' }
+
+  it('gives a weak endgame more time and its own puzzles', () => {
+    const p = profile([skill('rookEndgame', 1.6)], 1200)
+    expect(buildPlan(5, 4, p).endgame).toBe('rookEndgame')
+    expect(minutes(p, 'endgame')).toBeGreaterThan(minutes(null, 'endgame'))
+  })
+
+  it('puts the weakest opening first', () => {
+    const p = profile([], 1500, [{ ...weakOpening, name: 'French Defense', difference: -8 }, weakOpening, { ...weakOpening, name: 'Italian Game', verdict: 'typical' }])
+    expect(buildPlan(5, 4, p).openings.map((o) => o.name)).toEqual(['Sicilian Defense', 'French Defense'])
+    expect(minutes(p, 'openings')).toBeGreaterThan(minutes(null, 'openings'))
+  })
+
+  it('turns time and advantage into habits, not puzzles', () => {
+    const plan = buildPlan(5, 4, profile([skill('timeTrouble', 2), skill('wastedWin', 1.5), skill('hasty', 0.5, 'strength')]))
+    expect(plan.habits).toEqual(['timeTrouble', 'wastedWin'])
+    expect(plan.focuses).toEqual([])
+  })
+
+  it('prefers the weak area to its phase', () => {
+    const plan = buildPlan(5, 4, profile([skill('middlegame', 1.4), skill('badTrade', 1.8), skill('endgame', 1.4), skill('bishopEndgame', 1.7)]))
+    expect(plan.habits).toEqual(['badTrade'])
+    expect(plan.phases).toEqual(['bishopEndgame'])
+    expect(plan.endgame).toBe('bishopEndgame')
+  })
+
+  it('trains the weak motif instead of all tactics', () => {
+    expect(focusesOf([skill('tacticalMistake', 1.4), skill('midPin', 1.8), skill('midFork', 1.5)], 1500).map((f) => f.theme)).toEqual(['pin', 'fork'])
+    expect(focusesOf([skill('tacticalMistake', 1.4)], 1500).map((f) => f.theme)).toEqual(['mix'])
+  })
+
+  it('drops a group at any depth above a weak part', () => {
+    expect(focusesOf([skill('tacticalMistake', 1.4), skill('midCapture', 1.4), skill('midSacrifice', 1.8)], 1500).map((f) => f.theme)).toEqual(['sacrifice'])
+  })
+
+  it('gives advice for the kind of trade that fails', () => {
+    expect(buildPlan(5, 4, profile([skill('badTrade', 1.8), skill('bishopForKnight', 1.6)])).habits).toEqual(['bishopForKnight'])
+  })
+
+  it('practises a weakness without Lichess puzzles with own mistakes, in turn with the most frequent one', () => {
+    const p = profile([skill('badTrade', 1.7), skill('knightForBishop', 2.4), { ...skill('midAllowed', 1, 'typical'), count: 500 }])
+    const plan = buildPlan(5, 4, p)
+    expect(plan.frequent).toBe('midAllowed')
+    const time = (topic: Skill) => plan.days.flat().filter((s) => s.topic === topic).reduce((sum, s) => sum + s.minutes, 0)
+    expect(time('midAllowed')).toBeGreaterThan(0)
+    expect(time('badTrade')).toBeGreaterThan(time('midAllowed'))
+    expect(minutes(p, 'own')).toBeGreaterThanOrEqual(0.1 * 1200)
+  })
+
+  it('keeps the exact time with own mistakes, and plans none without them', () => {
+    const p = profile([skill('badTrade', 1.7), skill('hasty', 1.5), skill('hungPiece', 2)])
+    for (const hours of HOURS) {
+      for (const days of DAYS) {
+        const sessions = buildPlan(hours, days, p).days.flat()
+        expect(sessions.reduce((sum, s) => sum + s.minutes, 0)).toBe(Math.max(days * 10, hours * 60))
+        expect(Math.min(...sessions.map((s) => s.minutes))).toBeGreaterThanOrEqual(10)
+      }
+    }
+    expect(minutes(null, 'own')).toBe(0)
+  })
+
+  it('uses all endgames when Lichess has no puzzles for the material', () => {
+    expect(buildPlan(5, 4, profile([skill('rookMinorEndgame', 1.7)])).endgame).toBe('endgame')
+  })
+
+  it('gives weak opening areas time for openings and names at most three habits', () => {
+    const p = profile([skill('development', 2), skill('kingInCentre', 1.9), skill('badPawnMove', 1.8), skill('hasty', 1.5)])
+    expect(minutes(p, 'openings')).toBeGreaterThan(minutes(null, 'openings'))
+    expect(buildPlan(5, 4, p).habits).toEqual(['development', 'kingInCentre', 'badPawnMove'])
+  })
+
+  it('finds puzzles for attack and defence', () => {
+    expect(focusesOf([skill('attack', 1.6), skill('defence', 1.4)], 1500).map((f) => f.theme)).toEqual(['kingsideAttack', 'defensiveMove'])
+  })
+
+  it('trains defence when few lost games are saved', () => {
+    expect(focusesOf([skill('savedGame', 0.4)], 1500)).toEqual([{ theme: 'defensiveMove', difficulty: 'easier', because: ['savedGame'] }])
+  })
+
+  it('never takes more than 15% from playing, however many weaknesses there are', () => {
+    const all = profile((['hungPiece', 'missedFork', 'endgame', 'pawnEndgame', 'opening', 'hasty', 'middlegame'] as Skill[]).map((s) => skill(s, 2)), 1500, [weakOpening])
+    expect(minutes(all, 'play')).toBeGreaterThanOrEqual(0.15 * 1200)
+  })
+})
+
+describe('material', () => {
+  it('has something for tactics and endgames in both languages at every level', () => {
+    for (let rating = 700; rating <= 1800; rating += 50) {
+      for (const language of ['de', 'en'] as const) {
+        for (const topic of ['tactics', 'endgame'] as const) {
+          expect(materialFor(rating, language).some((m) => m.topics.includes(topic) && (m.language === language || m.language === 'both')), `${rating} ${language} ${topic}`).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('lists books about a weakness first and leaves them out otherwise', () => {
+    expect([topicFor('knightForBishop'), topicFor('badTrade'), topicFor('badLever'), topicFor('hasty')]).toEqual(['trades', 'trades', 'strategy', null])
+    expect(materialFor(1450, 'de').some((m) => m.topics.includes('trades'))).toBe(false)
+    for (const language of ['de', 'en'] as const) {
+      for (let rating = 1300; rating <= 1900; rating += 50) {
+        const [first] = materialFor(rating, language, ['trades'])
+        expect(first.topics, `${rating} ${language}`).toContain('trades')
+        expect(first.language).toBe(language)
+      }
+    }
+  })
+
+  it('lists the chosen language first and no title twice', () => {
+    expect(materialFor(1450, 'en').findIndex((m) => m.language === 'de')).toBeGreaterThan(materialFor(1450, 'en').findIndex((m) => m.language === 'en'))
+    expect(new Set(MATERIAL.map((m) => m.title)).size).toBe(MATERIAL.length)
+  })
+})

@@ -1,0 +1,171 @@
+// How often each measured case happens to players of a certain rating. Computed by scripts/reference.mjs.
+
+import type { Game, Source, Speed } from '../model/game'
+import type { Skill } from './skills'
+
+/** log(rate) = base + slope * (rating - 1500) / 100 + offset of the speed, on Lichess ratings. Rapid has no offset. */
+interface Fit {
+  base: number
+  slope: number
+  classical: number
+  blitz: number
+  bullet: number
+  /** how much more the cases scatter than by pure chance */
+  dispersion: number
+}
+
+const FITS: Record<Skill, Fit> = {
+  missedMate: { base: -2.303, slope: -0.035, classical: -0.031, blitz: 0.248, bullet: 0.398, dispersion: 1.25 },
+  missedCapture: { base: -5.29, slope: -0.088, classical: 0.029, blitz: 0.01, bullet: 0.616, dispersion: 1.30 },
+  missedFork: { base: -6.275, slope: -0.075, classical: 0.06, blitz: 0.029, bullet: 0.379, dispersion: 1.34 },
+  allowedMate: { base: -6.071, slope: -0.03, classical: -0.089, blitz: -0.228, bullet: 0.003, dispersion: 1.34 },
+  hungPiece: { base: -4.464, slope: -0.102, classical: 0.012, blitz: -0.052, bullet: 0.443, dispersion: 1.14 },
+  allowedFork: { base: -5.515, slope: -0.04, classical: 0.018, blitz: -0.095, bullet: -0.003, dispersion: 1.22 },
+  opening: { base: -2.387, slope: -0.082, classical: 0.182, blitz: -0.008, bullet: 0.226, dispersion: 1.17 },
+  development: { base: -3.714, slope: -0.105, classical: 0.303, blitz: -0.075, bullet: 0.15, dispersion: 1.22 },
+  kingInCentre: { base: -1.808, slope: -0.055, classical: 0.121, blitz: 0.018, bullet: 0.134, dispersion: 0.88 },
+  centrePawns: { base: -4.088, slope: -0.084, classical: 0.171, blitz: 0.02, bullet: 0.331, dispersion: 1.00 },
+  flankPawns: { base: -4.469, slope: -0.071, classical: 0.135, blitz: 0.048, bullet: 0.041, dispersion: 1.06 },
+  inBook: { base: -4.069, slope: -0.104, classical: 0.262, blitz: -0.064, bullet: 0.721, dispersion: 1.02 },
+  afterBook: { base: -2.457, slope: -0.11, classical: 0.205, blitz: -0.203, bullet: 0.138, dispersion: 1.15 },
+  middlegame: { base: -1.896, slope: -0.014, classical: -0.059, blitz: 0.083, bullet: 0.052, dispersion: 1.46 },
+  attack: { base: -1.958, slope: -0.01, classical: 0.01, blitz: 0.177, bullet: 0.067, dispersion: 1.18 },
+  defence: { base: -1.971, slope: 0.001, classical: -0.038, blitz: 0.069, bullet: -0.03, dispersion: 1.03 },
+  quiet: { base: -1.741, slope: -0.021, classical: -0.063, blitz: 0.028, bullet: 0.038, dispersion: 1.14 },
+  transition: { base: -2.094, slope: -0.018, classical: -0.107, blitz: 0.126, bullet: 0.085, dispersion: 1.20 },
+  tacticalMistake: { base: -2.501, slope: -0.032, classical: -0.029, blitz: 0.089, bullet: 0.131, dispersion: 1.29 },
+  positionalMistake: { base: -3.267, slope: 0.012, classical: -0.036, blitz: 0.022, bullet: -0.089, dispersion: 1.24 },
+  badTrade: { base: -5.316, slope: 0.034, classical: -0.124, blitz: 0.252, bullet: 0.198, dispersion: 1.11 },
+  badPawnMove: { base: -3.691, slope: -0.001, classical: -0.185, blitz: 0.106, bullet: -0.066, dispersion: 1.03 },
+  midMate: { base: -5.54, slope: -0.064, classical: -0.073, blitz: -0.177, bullet: 0.102, dispersion: 1.36 },
+  midMaterial: { base: -3.729, slope: -0.073, classical: 0.03, blitz: 0.054, bullet: 0.271, dispersion: 1.23 },
+  midFork: { base: -4.712, slope: -0.044, classical: -0.049, blitz: -0.076, bullet: 0.184, dispersion: 1.15 },
+  midPin: { base: -6.84, slope: -0.032, classical: -0.029, blitz: 0.089, bullet: 0.131, dispersion: 1.02 },
+  midDiscovered: { base: -6.087, slope: -0.032, classical: -0.029, blitz: 0.089, bullet: 0.131, dispersion: 1.18 },
+  midRecapture: { base: -5.867, slope: 0.01, classical: -0.064, blitz: 0.154, bullet: 0.126, dispersion: 1.01 },
+  midCheck: { base: -4.673, slope: -0.02, classical: 0.34, blitz: 0.344, bullet: -0.15, dispersion: 1.18 },
+  midCapture: { base: -3.507, slope: 0.003, classical: -0.207, blitz: 0.038, bullet: -0.005, dispersion: 1.17 },
+  midPawnLost: { base: -5.003, slope: -0.023, classical: -0.17, blitz: 0.084, bullet: 0.127, dispersion: 1.05 },
+  midPawnMissed: { base: -5.351, slope: -0.021, classical: -0.359, blitz: 0.099, bullet: 0.161, dispersion: 1.10 },
+  midTradeAllowed: { base: -4.948, slope: 0.007, classical: -0.183, blitz: 0.038, bullet: -0.05, dispersion: 1.09 },
+  midTradeMissed: { base: -5.528, slope: -0.011, classical: -0.22, blitz: -0.07, bullet: -0.109, dispersion: 1.16 },
+  midPawnTrade: { base: -6.133, slope: 0.003, classical: -0.207, blitz: 0.038, bullet: -0.005, dispersion: 1.02 },
+  midDefender: { base: -6.674, slope: 0.003, classical: -0.207, blitz: 0.038, bullet: -0.005, dispersion: 1.06 },
+  midSacrifice: { base: -5.728, slope: 0.06, classical: -0.14, blitz: -0.135, bullet: -0.061, dispersion: 1.27 },
+  midCounter: { base: -7.178, slope: 0.003, classical: -0.207, blitz: 0.038, bullet: -0.005, dispersion: 1.17 },
+  midMissed: { base: -3.604, slope: -0.038, classical: 0.012, blitz: 0.138, bullet: 0.23, dispersion: 1.27 },
+  midAllowed: { base: -2.903, slope: -0.028, classical: -0.052, blitz: 0.062, bullet: 0.075, dispersion: 1.15 },
+  bishopForKnight: { base: -2.087, slope: 0.003, classical: -0.11, blitz: 0.163, bullet: 0.17, dispersion: 0.87 },
+  knightForBishop: { base: -2.512, slope: 0.003, classical: -0.11, blitz: 0.163, bullet: 0.17, dispersion: 0.92 },
+  minorTrade: { base: -2.672, slope: 0.003, classical: -0.11, blitz: 0.163, bullet: 0.17, dispersion: 0.92 },
+  rookTrade: { base: -2.871, slope: 0.003, classical: -0.11, blitz: 0.163, bullet: 0.17, dispersion: 0.95 },
+  queenTrade: { base: -2.565, slope: 0.003, classical: -0.11, blitz: 0.163, bullet: 0.17, dispersion: 0.91 },
+  missedPlan: { base: -2.97, slope: 0.019, classical: -0.134, blitz: 0.025, bullet: -0.069, dispersion: 1.27 },
+  missedLever: { base: -4.698, slope: 0.001, classical: 0.084, blitz: 0.251, bullet: -0.136, dispersion: 1.20 },
+  badLever: { base: -4.435, slope: -0.018, classical: -0.316, blitz: 0.112, bullet: -0.131, dispersion: 1.03 },
+  missedPawnPush: { base: -4.135, slope: 0.004, classical: -0.058, blitz: 0.111, bullet: 0.004, dispersion: 1.24 },
+  missedFile: { base: -5.192, slope: -0.011, classical: -0.041, blitz: 0.093, bullet: -0.34, dispersion: 1.11 },
+  missedOutpost: { base: -6.695, slope: -0.014, classical: -0.059, blitz: 0.083, bullet: 0.052, dispersion: 1.15 },
+  missedTrade: { base: -4.962, slope: -0.004, classical: -0.104, blitz: 0.071, bullet: -0.009, dispersion: 1.22 },
+  weakenedPawns: { base: -5.684, slope: 0.002, classical: -0.29, blitz: 0.04, bullet: -0.3, dispersion: 0.92 },
+  weakenedKing: { base: -5.067, slope: 0.011, classical: -0.072, blitz: 0.009, bullet: -0.168, dispersion: 0.98 },
+  endgame: { base: -2.443, slope: -0.003, classical: -0.25, blitz: 0.007, bullet: 0.148, dispersion: 1.86 },
+  pawnEndgame: { base: -2.648, slope: -0.003, classical: -0.25, blitz: 0.007, bullet: 0.148, dispersion: 1.36 },
+  rookEndgame: { base: -2.608, slope: 0, classical: 0.165, blitz: 0.219, bullet: 0.37, dispersion: 1.48 },
+  rookMinorEndgame: { base: -2.485, slope: -0.022, classical: -0.162, blitz: 0.093, bullet: 0.318, dispersion: 1.63 },
+  bishopEndgame: { base: -3.134, slope: -0.003, classical: -0.25, blitz: 0.007, bullet: 0.148, dispersion: 1.39 },
+  knightEndgame: { base: -2.881, slope: -0.003, classical: -0.25, blitz: 0.007, bullet: 0.148, dispersion: 1.65 },
+  bishopKnightEndgame: { base: -2.452, slope: -0.003, classical: -0.25, blitz: 0.007, bullet: 0.148, dispersion: 2.00 },
+  queenEndgame: { base: -3.067, slope: -0.003, classical: -0.25, blitz: 0.007, bullet: 0.148, dispersion: 1.91 },
+  queenRookEndgame: { base: -2.36, slope: -0.042, classical: -0.157, blitz: 0.176, bullet: -0.246, dispersion: 1.31 },
+  queenMinorEndgame: { base: -2.147, slope: 0.035, classical: -0.576, blitz: -0.315, bullet: -0.255, dispersion: 1.39 },
+  timeTrouble: { base: -6.023, slope: 0.08, classical: -1.118, blitz: 0.686, bullet: 0.51, dispersion: 2.02 },
+  hasty: { base: -3.584, slope: -0.025, classical: 0.08, blitz: -0.458, bullet: -0.767, dispersion: 1.60 },
+  wastedWin: { base: -1.196, slope: 0.015, classical: -0.365, blitz: -0.028, bullet: 0.052, dispersion: 0.72 },
+  savedGame: { base: -1.556, slope: -0.075, classical: -0.262, blitz: 0.169, bullet: 0.205, dispersion: 0.76 },
+}
+
+/** Variance of a count compared with its expected value */
+export function dispersionOf(skill: Skill): number {
+  return Math.max(1, FITS[skill].dispersion)
+}
+
+/** Probability of at least one case, if they scatter like a negative binomial distribution */
+export function chanceOfAny(skill: Skill, expected: number): number {
+  const { dispersion } = FITS[skill]
+  return 1 - (dispersion > 1.001 ? dispersion ** (-expected / (dispersion - 1)) : Math.exp(-expected))
+}
+
+/** The fit is only known in this range */
+const RANGE = [800, 2200] as const
+
+/** Typical cases per exposure, see `Observation` */
+export function expectedRate(skill: Skill, speed: Speed, rating: number): number {
+  const fit = FITS[skill]
+  const offset = speed === 'correspondence' ? fit.classical : speed === 'rapid' || speed === 'unknown' ? 0 : fit[speed]
+  const r = Math.max(RANGE[0], Math.min(RANGE[1], rating))
+  return Math.exp(fit.base + (fit.slope * (r - 1500)) / 100 + offset)
+}
+
+/**
+ * Lichess ratings are higher than others. These are rough averages reported by players, the real
+ * difference varies with rating and speed. That matters little, because 100 points change
+ * the rates by about a tenth at most.
+ */
+const OFFSET: Record<Source, number> = { lichess: 0, chesscom: 200, otb: 300 }
+
+export function toLichess(rating: number, source: Source, offsets: Record<Source, number> = OFFSET): number {
+  return rating + offsets[source]
+}
+
+/** The other way round */
+export function toBoard(lichess: number): number {
+  return lichess - OFFSET.otb
+}
+
+/** New accounts start with a rating that says little */
+const PROVISIONAL = 10
+/** Games on each site with the same time control in the same half year */
+const MIN_COMMON = 10
+/** The rough average counts like this many common games */
+const PRIOR = 20
+/** A larger difference to the average has other reasons, for example a second account */
+const MAX_CHANGE = 200
+
+/**
+ * The offset of Chess.com from the player's own ratings on both sites. It differs from player to player.
+ * Over the board the average stays: that rating already contains nerves or more care, and so the
+ * comparison is with players who are as strong there.
+ */
+export function ownOffsets(games: Game[]): { offsets: Record<Source, number>; common: number } {
+  const seen = new Map<string, number>()
+  const groups = new Map<string, Record<'lichess' | 'chesscom', number[]>>()
+  const dated = games.filter((g) => g.playedAt !== null && g.myRating && g.speed !== 'unknown').sort((a, b) => a.playedAt! - b.playedAt!)
+  for (const { source, speed, playedAt, myRating } of dated) {
+    if (source === 'otb') continue
+    const account = `${source} ${speed}`
+    const before = seen.get(account) ?? 0
+    seen.set(account, before + 1)
+    if (before < PROVISIONAL) continue
+    const date = new Date(playedAt!)
+    const key = `${speed} ${date.getFullYear()} ${date.getMonth() < 6}`
+    const group = groups.get(key) ?? { lichess: [], chesscom: [] }
+    group[source].push(myRating!)
+    groups.set(key, group)
+  }
+  let sum = PRIOR * OFFSET.chesscom
+  let weight = PRIOR
+  for (const { lichess, chesscom } of groups.values()) {
+    const common = Math.min(lichess.length, chesscom.length)
+    if (common < MIN_COMMON) continue
+    sum += common * (median(lichess) - median(chesscom))
+    weight += common
+  }
+  const chesscom = Math.max(OFFSET.chesscom - MAX_CHANGE, Math.min(OFFSET.chesscom + MAX_CHANGE, sum / weight))
+  return { offsets: { ...OFFSET, chesscom: Math.round(chesscom) }, common: weight - PRIOR }
+}
+
+export function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.floor(sorted.length / 2)]
+}

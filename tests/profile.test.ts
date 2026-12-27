@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest'
+import { buildProfile, trendOf, verdictOf, type SkillResult } from '../src/analysis/profile'
+import { expectedRate, ownOffsets, toLichess } from '../src/analysis/reference'
+import { SKILLS } from '../src/analysis/skills'
+import type { Game } from '../src/model/game'
+
+const NOW = new Date(2026, 11, 26).getTime()
+const DAY = 86_400_000
+const MOVES = 'e4 e5 Qg4 Nf6 Nc3 a6 Qd1 Nc6 Nf3 d6 Be2 Be7 O-O O-O a3 h6 h3 Be6 d3 Qd7'.split(' ')
+let id = 0
+/** A game of ten own moves, in which the queen hangs on move 3 or not */
+const game = (hangs: boolean, over: Partial<Game> = {}): Game => ({
+  id: `g${id++}`, source: 'lichess', playedAt: NOW - 10 * DAY, color: 'white', opponent: 'Ben', score: 1, speed: 'rapid', myRating: 1500,
+  moves: MOVES, evals: MOVES.map((_, i) => ({ cp: hangs && i === 4 ? -900 : 0 })), best: hangs ? { 5: 'f6g4' } : {}, ...over,
+})
+const many = (n: number, hanging: number, over: Partial<Game> = {}) => Array.from({ length: n }, (_, i) => game(i < hanging, over))
+const hung = (games: Game[], own: number | null = null): SkillResult => buildProfile(games, NOW, own).skills.find((s) => s.skill === 'hungPiece')!
+
+describe('ownOffsets', () => {
+  const rated = (source: Game['source'], myRating: number, n: number, over: Partial<Game> = {}) => many(n, 0, { source, myRating, speed: 'blitz', ...over })
+
+  it('takes the difference of the own ratings, pulled towards the average', () => {
+    // Ten games of each account are provisional, so 80 common ones count besides the 20 of the average
+    expect(ownOffsets([...rated('lichess', 1700, 90), ...rated('chesscom', 1400, 90)])).toEqual({ offsets: { lichess: 0, chesscom: 280, otb: 300 }, common: 80 })
+  })
+
+  it('keeps the average without common games', () => {
+    const average = { offsets: { lichess: 0, chesscom: 200, otb: 300 }, common: 0 }
+    expect(ownOffsets(rated('lichess', 1700, 90))).toEqual(average)
+    expect(ownOffsets([...rated('lichess', 1700, 90), ...rated('chesscom', 1400, 90, { speed: 'rapid' })])).toEqual(average)
+    expect(ownOffsets([...rated('lichess', 1700, 90), ...rated('chesscom', 1400, 90, { playedAt: NOW - 400 * DAY })])).toEqual(average)
+    // Nerves over the board are part of that rating
+    expect(ownOffsets([...rated('lichess', 1700, 90), ...rated('otb', 1200, 90)])).toEqual(average)
+  })
+
+  it('does not follow unlikely differences', () => {
+    expect(ownOffsets([...rated('lichess', 2200, 500), ...rated('chesscom', 1000, 500)]).offsets.chesscom).toBe(400)
+  })
+})
+
+describe('reference', () => {
+  it('expects fewer mistakes from stronger players and stays in its range', () => {
+    expect(expectedRate('hungPiece', 'rapid', 1200)).toBeGreaterThan(expectedRate('hungPiece', 'rapid', 1800))
+    for (const m of SKILLS) {
+      expect(expectedRate(m, 'blitz', 400)).toBe(expectedRate(m, 'blitz', 800))
+      expect(expectedRate(m, 'correspondence', 1500)).toBe(expectedRate(m, 'classical', 1500))
+    }
+  })
+
+  it('moves other ratings to the scale of Lichess', () => {
+    expect([toLichess(1500, 'lichess'), toLichess(1500, 'chesscom'), toLichess(1500, 'otb')]).toEqual([1500, 1700, 1800])
+  })
+})
+
+describe('verdictOf', () => {
+  it('needs a clear and certain difference', () => {
+    expect(verdictOf({ ratio: 2, error: 0.2 })).toBe('weakness')
+    expect(verdictOf({ ratio: 0.4, error: 0.2 })).toBe('strength')
+    expect(verdictOf({ ratio: 1.3, error: 0.2 })).toBe('unclear')
+    expect(verdictOf({ ratio: 0.5, error: 0.3 })).toBe('unclear')
+    expect(verdictOf({ ratio: 1.1, error: 0.01 })).toBe('typical')
+    expect(verdictOf({ ratio: 3, error: 0.6 })).toBe('unknown')
+    expect(verdictOf({ ratio: null, error: Infinity })).toBe('unknown')
+    // Saving more lost games than others is good
+    expect(verdictOf({ ratio: 2, error: 0.2 }, true)).toBe('strength')
+  })
+})
+
+describe('trendOf', () => {
+  it('compares two periods', () => {
+    expect(trendOf({ ratio: 0.8, error: 0.1 }, { ratio: 1.6, error: 0.1 })).toBe('better')
+    expect(trendOf({ ratio: 1.6, error: 0.1 }, { ratio: 0.8, error: 0.1 })).toBe('worse')
+    expect(trendOf({ ratio: 1, error: 0.3 }, { ratio: 1.3, error: 0.3 })).toBe('same')
+    expect(trendOf({ ratio: 1, error: 0.6 }, { ratio: 3, error: 0.1 })).toBe('unknown')
+    expect(trendOf({ ratio: 1.6, error: 0.1 }, { ratio: 0.8, error: 0.1 }, true)).toBe('better')
+  })
+})
+
+describe('buildProfile', () => {
+  it('evaluates a part of the games on its own, with the scales of all', () => {
+    const online = many(20, 8)
+    const board = many(10, 0).map((g) => ({ ...g, id: `b${g.id}`, source: 'otb' as const, myRating: undefined }))
+    const all = [...online, ...board]
+    const part = buildProfile(all, NOW, null, null, (g) => g.source === 'otb')
+    // Without own ratings the board games take the typical one of the others
+    expect(part).toMatchObject({ games: 10, unrated: 10, mistakes: 0 })
+    const rest = buildProfile(all, NOW, null, null, (g) => g.source !== 'otb')
+    expect(rest).toMatchObject({ games: 20, unrated: 0 })
+    expect(rest.mistakes).toBe(buildProfile(all, NOW, null).mistakes)
+  })
+
+  it('finds a weakness and a strength', () => {
+    expect(hung(many(200, 80))).toMatchObject({ verdict: 'weakness', count: 80, missingGames: 0 })
+    expect(hung(many(200, 0))).toMatchObject({ verdict: 'strength', ratio: 0 })
+  })
+
+  it('gives the share of the games with at least one case, on the same side as the ratio', () => {
+    for (const hanging of [10, 40, 80, 190]) {
+      const { rate, ratio } = hung(many(200, hanging))
+      expect(rate).toMatchObject({ per: 'game' })
+      expect(rate!.own).toBeCloseTo(hanging / 200)
+      expect(Math.sign(rate!.own - rate!.typical)).toBe(Math.sign(ratio! - 1))
+      expect(rate!.typical).toBeLessThanOrEqual(1)
+    }
+    expect(hung(many(200, 0)).rate).toMatchObject({ own: 0, typical: expect.closeTo(0.1, 0) })
+  })
+
+  it('adds up all mistakes by kind and by phase', () => {
+    const { totals, mistakes } = buildProfile(many(20, 8), NOW, null)
+    const sum = (o: object) => Object.values(o).reduce((a: number, b: number) => a + b, 0)
+    expect([mistakes, sum(totals.kinds), sum(totals.phases), totals.kinds.tactical, totals.phases.opening]).toEqual([8, 8, 8, 8, 8])
+  })
+
+  it('says how many games are missing instead of guessing', () => {
+    const few = hung(many(5, 3))
+    expect(few.verdict).toBe('unknown')
+    expect(few.missingGames).toBeGreaterThan(5)
+  })
+
+  it('shows progress against the time before, by month', () => {
+    const m = hung([...many(100, 60, { playedAt: NOW - 200 * DAY }), ...many(100, 10)])
+    expect(m.trend).toBe('better')
+    expect(m.months).toHaveLength(2)
+    expect(m.months[0].ratio).toBeGreaterThan(m.months[1].ratio!)
+  })
+
+  it('keeps progress visible when the rating rises with it', () => {
+    const before = many(100, 50, { playedAt: NOW - 200 * DAY, myRating: 1000 })
+    expect(hung([...before, ...many(100, 20, { myRating: 1700 })]).trend).toBe('better')
+  })
+
+  it('gives over-the-board games their higher weight', () => {
+    const online = many(100, 0)
+    const board = many(20, 20, { source: 'otb', speed: 'unknown' })
+    expect(hung([...online, ...board]).ratio).toBeGreaterThan(hung([...online, ...many(20, 20)]).ratio!)
+  })
+
+  it('needs a rating, either from other games or typed in', () => {
+    const games = many(50, 20, { source: 'otb', myRating: undefined })
+    expect(buildProfile(games, NOW, null)).toMatchObject({ games: 0, unrated: 50 })
+    expect(buildProfile(games, NOW, 1500)).toMatchObject({ games: 50, unrated: 50 })
+    expect(buildProfile([...games, game(false)], NOW, null).games).toBe(51)
+  })
+
+  it('leaves games without a date out of the trend and lists the latest examples first', () => {
+    const m = hung([...many(3, 3, { playedAt: null }), ...many(2, 2, { opponent: 'New' }), ...many(4, 4, { playedAt: NOW - 90 * DAY })])
+    expect(m.examples).toHaveLength(5)
+    expect(m.examples[0].game.opponent).toBe('New')
+    expect(m.months.reduce((s, p) => s + p.games, 0)).toBeLessThanOrEqual(6)
+  })
+
+  it('ignores games that are not analysed', () => {
+    expect(buildProfile([game(true, { evals: undefined })], NOW, null)).toMatchObject({ games: 0, unrated: 0, mistakes: 0 })
+  })
+})

@@ -1,0 +1,31 @@
+<script lang="ts">
+  import { t } from '../state/i18n.svelte'
+
+  const SOURCE = 'https://github.com/Sadtheory/schlagkraft'
+  const BASE = import.meta.env.BASE_URL
+</script>
+
+<footer>
+  <details>
+    <summary>{t('Datenschutz', 'Privacy')}</summary>
+    <p>{t('Schlagkraft hat kein Konto, keine Cookies, keine Werbung und zählt keine Besucher. Deine Partien, die Auswertung und dein Übungsstand bleiben in deinem Browser. Stockfish rechnet auf deinem Gerät. Willst du alles löschen, lösche in deinem Browser die Daten dieser Seite.', 'Schlagkraft has no account, no cookies, no ads and counts no visitors. Your games, the evaluation and your training progress stay in your browser. Stockfish runs on your device. To delete everything, delete the data of this page in your browser.')}</p>
+    <p>{t('Wenn du Partien lädst, fragt dein Browser direkt bei Lichess oder Chess.com nach. Dabei sieht der Anbieter deine IP-Adresse und den gesuchten Benutzernamen.', 'When you load games, your browser asks Lichess or Chess.com directly. The provider then sees your IP address and the username you look for.')}</p>
+    <p>
+      {t('Die Seite liegt bei GitHub Pages. GitHub speichert beim Aufruf deine IP-Adresse aus Sicherheitsgründen.', 'The page is hosted by GitHub Pages. GitHub logs your IP address for security when you visit it.')}
+      <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noreferrer">{t('Datenschutzerklärung von GitHub', 'Privacy statement of GitHub')}</a>
+    </p>
+  </details>
+  <p class="note">
+    <a href={SOURCE} target="_blank" rel="noreferrer">{t('Quelltext', 'Source code')}</a> (GPL 3) ·
+    <a href="{SOURCE}/issues" target="_blank" rel="noreferrer">{t('Fehler melden', 'Report a problem')}</a> ·
+    <a href="{BASE}engine/README.md" target="_blank">Stockfish</a> ·
+    <a href="{BASE}licenses.md" target="_blank">{t('Lizenzen', 'Licences')}</a>
+  </p>
+  <p class="note">{t('Ein privates Projekt, das nicht zu Lichess oder Chess.com gehört.', 'A private project that does not belong to Lichess or Chess.com.')}</p>
+</footer>
+
+<style>
+  footer { max-width: 1040px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; border-top: 1px solid var(--border); font-size: 0.9rem; }
+  summary { cursor: pointer; }
+  a { color: var(--accent); }
+</style>

@@ -1,0 +1,351 @@
+{
+ "traits": {
+  "advance": {
+   "base": 0.2084,
+   "slope": -0.0048,
+   "classical": 0.0022,
+   "blitz": -0.0172,
+   "bullet": -0.0165,
+   "white": 0.0331,
+   "sd": 0.1239,
+   "between": 0.317,
+   "gap": 0.014
+  },
+  "attack": {
+   "base": 0.0879,
+   "slope": -0.0017,
+   "classical": -0.0006,
+   "blitz": -0.002,
+   "bullet": 0.0002,
+   "white": 0.0349,
+   "sd": 0.1792,
+   "between": 0.188,
+   "gap": 0.165
+  },
+  "keep": {
+   "base": 8.3422,
+   "slope": 0.1018,
+   "classical": 0.0803,
+   "blitz": 0.1762,
+   "bullet": 0.0356,
+   "white": 0.0019,
+   "sd": 2.0802,
+   "between": 0.253,
+   "gap": 0.014
+  },
+  "closed": {
+   "base": 2.3627,
+   "slope": 0.0157,
+   "classical": -0.0758,
+   "blitz": 0.0745,
+   "bullet": -0.0818,
+   "white": 0.0004,
+   "sd": 1.1532,
+   "between": 0.234,
+   "gap": 0
+  },
+  "risk": {
+   "base": 0.0977,
+   "slope": -0.0019,
+   "classical": 0.0234,
+   "blitz": -0.0133,
+   "bullet": 0.0003,
+   "white": 0.0535,
+   "sd": 0.328,
+   "between": 0.18,
+   "gap": 0.082
+  },
+  "imbalance": {
+   "base": 0.243,
+   "slope": 0.0077,
+   "classical": -0.0082,
+   "blitz": 0.0065,
+   "bullet": -0.0497,
+   "white": -0.0016,
+   "sd": 0.425,
+   "between": 0.083,
+   "gap": -0.002
+  }
+ },
+ "openings": {
+  "white": {
+   "Queen's Gambit": {
+    "games": 157,
+    "traits": {
+     "advance": -0.1,
+     "attack": 0.09,
+     "keep": 0.03,
+     "closed": 0.03,
+     "risk": 0.38,
+     "imbalance": 0.04
+    }
+   },
+   "Queen's Pawn Game": {
+    "games": 307,
+    "traits": {
+     "advance": -0.2,
+     "attack": -0.12,
+     "keep": 0,
+     "closed": 0.38,
+     "risk": -0.18,
+     "imbalance": -0.02
+    }
+   },
+   "English Opening": {
+    "games": 108,
+    "traits": {
+     "advance": -0.38,
+     "attack": -0.16,
+     "keep": 0.08,
+     "closed": 0.2,
+     "risk": -0.03,
+     "imbalance": 0.06
+    }
+   },
+   "Zukertort Opening": {
+    "games": 81,
+    "traits": {
+     "advance": 0.18,
+     "attack": -0.03,
+     "keep": 0.01,
+     "closed": 0.07,
+     "risk": 0,
+     "imbalance": 0.01
+    }
+   },
+   "Nimzo-Larsen Attack": {
+    "games": 76,
+    "traits": {
+     "advance": -0.21,
+     "attack": -0.13,
+     "keep": 0.18,
+     "closed": 0.25,
+     "risk": -0.18,
+     "imbalance": 0.09
+    }
+   },
+   "Bird Opening": {
+    "games": 48,
+    "traits": {
+     "advance": -0.01,
+     "attack": -0.03,
+     "keep": -0.03,
+     "closed": 0.2,
+     "risk": -0.07,
+     "imbalance": -0.09
+    }
+   },
+   "Italian Game": {
+    "games": 252,
+    "traits": {
+     "advance": 0.11,
+     "attack": 0.13,
+     "keep": -0.18,
+     "closed": 0.03,
+     "risk": 0.04,
+     "imbalance": -0.09
+    }
+   },
+   "Ruy Lopez": {
+    "games": 74,
+    "traits": {
+     "advance": 0.26,
+     "attack": -0.07,
+     "keep": -0.1,
+     "closed": -0.02,
+     "risk": -0.12,
+     "imbalance": 0
+    }
+   },
+   "Scotch Game": {
+    "games": 88,
+    "traits": {
+     "advance": 0.15,
+     "attack": 0.22,
+     "keep": -0.31,
+     "closed": -0.47,
+     "risk": 0.48,
+     "imbalance": -0.11
+    }
+   },
+   "Four Knights Game": {
+    "games": 92,
+    "traits": {
+     "advance": 0.24,
+     "attack": 0.04,
+     "keep": -0.42,
+     "closed": -0.12,
+     "risk": 0.12,
+     "imbalance": -0.17
+    }
+   },
+   "Vienna Game": {
+    "games": 59,
+    "traits": {
+     "advance": -0.05,
+     "attack": 0.04,
+     "keep": -0.05,
+     "closed": 0.13,
+     "risk": 0.09,
+     "imbalance": 0.09
+    }
+   },
+   "Bishop's Opening": {
+    "games": 63,
+    "traits": {
+     "advance": 0.05,
+     "attack": 0.09,
+     "keep": 0.06,
+     "closed": 0.26,
+     "risk": -0.13,
+     "imbalance": -0.02
+    }
+   },
+   "King's Gambit": {
+    "games": 65,
+    "traits": {
+     "advance": -0.15,
+     "attack": 0.18,
+     "keep": -0.04,
+     "closed": -0.25,
+     "risk": 0.63,
+     "imbalance": -0.03
+    }
+   }
+  },
+  "black": {
+   "Sicilian Defense": {
+    "games": 312,
+    "traits": {
+     "advance": -0.16,
+     "attack": 0.06,
+     "keep": 0.09,
+     "closed": 0.02,
+     "risk": -0.12,
+     "imbalance": -0.04
+    }
+   },
+   "French Defense": {
+    "games": 261,
+    "traits": {
+     "advance": -0.09,
+     "attack": -0.01,
+     "keep": 0.02,
+     "closed": -0.06,
+     "risk": -0.17,
+     "imbalance": 0.12
+    }
+   },
+   "Caro-Kann Defense": {
+    "games": 213,
+    "traits": {
+     "advance": -0.17,
+     "attack": -0.08,
+     "keep": 0,
+     "closed": -0.01,
+     "risk": -0.06,
+     "imbalance": 0
+    }
+   },
+   "Scandinavian Defense": {
+    "games": 177,
+    "traits": {
+     "advance": 0.11,
+     "attack": -0.06,
+     "keep": -0.2,
+     "closed": -0.43,
+     "risk": 0.08,
+     "imbalance": -0.02
+    }
+   },
+   "Pirc Defense": {
+    "games": 53,
+    "traits": {
+     "advance": -0.27,
+     "attack": -0.1,
+     "keep": -0.02,
+     "closed": 0.06,
+     "risk": 0.06,
+     "imbalance": 0.09
+    }
+   },
+   "Modern Defense": {
+    "games": 54,
+    "traits": {
+     "advance": -0.22,
+     "attack": -0.06,
+     "keep": 0.24,
+     "closed": 0.04,
+     "risk": -0.05,
+     "imbalance": 0.07
+    }
+   },
+   "Philidor Defense": {
+    "games": 62,
+    "traits": {
+     "advance": -0.18,
+     "attack": -0.1,
+     "keep": 0.01,
+     "closed": -0.16,
+     "risk": -0.09,
+     "imbalance": -0.06
+    }
+   },
+   "Petrov's Defense": {
+    "games": 77,
+    "traits": {
+     "advance": 0.19,
+     "attack": 0.02,
+     "keep": -0.13,
+     "closed": -0.35,
+     "risk": 0.28,
+     "imbalance": 0.01
+    }
+   },
+   "1. e4 e5 2. Nf3 Nc6": {
+    "games": 530,
+    "traits": {
+     "advance": 0.08,
+     "attack": -0.03,
+     "keep": -0.3,
+     "closed": -0.11,
+     "risk": 0.15,
+     "imbalance": -0.11
+    }
+   },
+   "Queen's Gambit Declined": {
+    "games": 87,
+    "traits": {
+     "advance": -0.01,
+     "attack": 0.03,
+     "keep": -0.04,
+     "closed": -0.04,
+     "risk": 0.05,
+     "imbalance": 0.07
+    }
+   },
+   "Slav Defense": {
+    "games": 41,
+    "traits": {
+     "advance": 0.06,
+     "attack": -0.09,
+     "keep": -0.03,
+     "closed": 0.19,
+     "risk": -0.11,
+     "imbalance": 0.03
+    }
+   },
+   "Benoni Defense": {
+    "games": 31,
+    "traits": {
+     "advance": -0.02,
+     "attack": -0.08,
+     "keep": 0.03,
+     "closed": 0.01,
+     "risk": 0.01,
+     "imbalance": 0.02
+    }
+   }
+  }
+ }
+}

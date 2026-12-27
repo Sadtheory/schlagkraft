@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import type { Game } from '../src/model/game'
+import { newerProgress, readBackup, writeBackup } from '../src/state/backup'
+
+const game: Game = {
+  id: 'lichess:a', source: 'lichess', playedAt: 5, color: 'white', opponent: 'x', score: 1, speed: 'rapid', myRating: 1500, moves: ['e4', 'e5', 'Nf3'],
+  clocks: [60, null, 50], control: { base: 60, increment: 0 }, evals: [{ cp: 20 }, null, { mate: 3 }], best: { 2: 'd2d4' }, url: 'https://lichess.org/a',
+}
+const progress = { id: 'e4 e5', box: 3, due: 100 }
+const written = (over: object = {}, one: object = {}) => JSON.stringify({ ...JSON.parse(writeBackup({ games: [game], progress: [progress], settings: {} })), games: [{ ...game, ...one }], ...over })
+
+describe('backup', () => {
+  it('returns what was saved', () => {
+    const backup = { games: [game], progress: [progress], settings: { 'plan-hours': 3, 'own-rating': null, 'pgn-names': ['Muster, Anna'] } }
+    expect(readBackup(writeBackup(backup))).toEqual(backup)
+  })
+
+  it('refuses other files', () => {
+    for (const text of ['', '[]', '{}', '1. e4 e5', written({ version: 2 }), written({ games: null })]) expect(readBackup(text)).toBeNull()
+  })
+
+  it.each([
+    ['a dangerous link', { url: 'javascript:alert(1)' }],
+    ['a link to another site', { url: 'https://lichess.org.example.com/a' }],
+    ['illegal moves', { moves: ['e4', 'e5', 'Ke3'] }],
+    ['an unknown source', { source: 'other' }],
+    ['a broken evaluation', { evals: [{ cp: 'x' }] }],
+    ['a missing opponent', { opponent: undefined }],
+  ])('leaves out a game with %s', (_, one) => {
+    expect(readBackup(written({}, one))!.games).toEqual([])
+  })
+
+  it('leaves out settings and progress that make no sense', () => {
+    const backup = readBackup(written({ settings: { 'plan-days': 99, 'plan-hours': 2, other: 1 }, progress: [progress, { id: 'x', box: 77, due: 1 }] }))!
+    expect(backup.settings).toEqual({ 'plan-hours': 2 })
+    expect(backup.progress).toEqual([progress])
+  })
+
+  it('keeps the later progress of each puzzle', () => {
+    const known = new Map([['a', { id: 'a', box: 1, due: 50 }], ['b', { id: 'b', box: 1, due: 500 }], ['c', { id: 'c', box: 0, due: 0, dropped: true }]])
+    const incoming = ['a', 'b', 'c', 'd'].map((id) => ({ id, box: 2, due: 100 }))
+    expect(newerProgress(known, incoming).map((p) => p.id)).toEqual(['a', 'd'])
+  })
+})

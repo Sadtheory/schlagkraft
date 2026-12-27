@@ -1,0 +1,202 @@
+# Schlagkraft
+
+Finds strengths and weaknesses in your chess games and builds a weekly training plan. Runs entirely in the browser, games stay there.
+
+**[sadtheory.github.io/schlagkraft](https://sadtheory.github.io/schlagkraft/)**
+
+## Status
+
+- [x] 1. Import from Lichess, Chess.com and PGN, weighting
+- [x] 2. Stockfish analysis (evaluations from Lichess are reused)
+- [x] 3. Strengths, weaknesses and progress over time
+- [x] 4. Weekly plan with Lichess puzzle settings, books and courses
+- [x] 5. Own mistakes as puzzles with spaced repetition
+
+First target group: about 1000 to 2000 rating. Material in German and English. Openings are trained in [Zugkraft](https://github.com/Sadtheory/zugkraft).
+
+## Weighting
+
+Base weight, halved every six months (`src/model/weights.ts`):
+
+| Game | Weight |
+|---|---|
+| Over the board | 3 |
+| Online classical, rapid | 1 |
+| Online blitz, correspondence | 0.5 |
+| Online bullet | 0.25 |
+
+Over-the-board games get a minimum share of the result, so that hundreds of online games do not drown them out: 40% with at least 10 games whose age factors add up to 5 (about 10 games spread over the last year), proportionally less with fewer or older games.
+
+In a PGN file sorted by date, a game without a date gets one between its neighbours. Without such neighbours it counts as one year old. Online games exported as PGN are recognised by their `Site` and `Link` tags and keep their online weight.
+
+Left out: variants, custom starting positions, unfinished games, games under 4 full moves and Lichess games against the computer.
+
+## Analysis
+
+Games without evaluations are analysed by Stockfish in the browser (`public/engine/`), highest weight first. Two thirds of the CPU cores are used, at most 8, on phones at most 2. Each finished game is saved at once. The analysis can be paused, and a running one goes on after a reload. A game that breaks the engine twice is left out until the next start.
+
+A move is judged by the winning chances it loses, with the formula of Lichess: 5 points are an inaccuracy, 10 a mistake, 15 a blunder. The list shows the user's own mistakes and blunders per game.
+
+The engine first looks at 25,000 nodes for every position, from the last move to the first, so that it already knows what comes next. Where an own move then seems to lose at least 3 points, it looks at the positions before and after it with 100,000 nodes (`NODES` in `src/state/analysis.svelte.ts`, `src/analysis/analyse.ts`). Results of the first 12 moves are shared between games. Compared with Lichess in 80 blitz and rapid games:
+
+| Method | Found by both | Only Lichess | Only here | Nodes per move |
+|---|---|---|---|---|
+| 100,000 nodes everywhere | 546 | 128 | 78 | 100,000 |
+| **quick, then close** | **536** | **138** | **71** | **55,000** |
+
+How the 100,000 nodes were chosen: compared with the evaluations of Lichess in 48 blitz and rapid games of players rated 1000 to 2000, 2985 moves in total, for moves that lose at least 10 points:
+
+| Nodes | Found by both | Only Lichess | Only here | Relative time |
+|---|---|---|---|---|
+| 25,000 | 313 | 99 | 60 | 0.2 |
+| 50,000 | 315 | 97 | 54 | 0.5 |
+| **100,000** | **336** | **76** | **47** | **1** |
+| 200,000 | 327 | 85 | 37 | 2 |
+
+Most differences are close to the limit: with 100,000 nodes only 18 of the 412 moves lose less than 5 points here.
+
+## Tactics
+
+Each own move that loses at least 10 points gets at most one reason (`src/analysis/tactics.ts`):
+
+| Reason | Rule |
+|---|---|
+| Missed mate | A mate in at most 3 was on the board and is gone after the move, whatever the loss |
+| Allowed mate | The opponent has a mate in at most 3 after the move |
+| Missed capture, hung piece | A capture wins at least 2 pawns worth of material after all sensible recaptures |
+| Missed fork, allowed fork | A safe piece attacks at least two of: king, more valuable piece, undefended piece |
+
+If the opponent had just made a mistake, missed chances are checked first, otherwise what the move allowed. About three quarters of all mistakes fit no rule. They are counted and shown as such.
+
+## Phases, time and openings
+
+`src/analysis/skills.ts` counts these per game:
+
+| Skill | Rule |
+|---|---|
+| Opening phase, middlegame, endgame | Mistakes per own move in that phase. An endgame has at most six pieces besides kings and pawns |
+| Time trouble | Mistakes with at most a tenth of the starting time left |
+| Hasty mistakes | Mistakes after move ten with at least 30% of the time left, after thinking for at most a hundredth of the starting time (1 to 10 seconds) |
+| Won games not won | At least 85% winning chances at some own move, but no win |
+| Lost games saved | At most 15% winning chances at some own move, but no loss |
+
+The phases are split further (`src/analysis/subareas.ts`). Within the situations, the kinds of mistakes and the endgames every mistake belongs to exactly one area. The areas of the opening and the plans can overlap. The rules for plans are in `src/analysis/plans.ts`.
+
+| Area | Rule |
+|---|---|
+| Opening: development | Mistake with a developed piece moved again without capturing, or at least two minor pieces behind |
+| Opening: king in the centre | Mistakes from move 9 on with the king on the d, e or f file |
+| Opening: centre and flank pawns | Mistakes by pawns of the c to f files, or of the others |
+| Opening: theory, right after it | Mistakes in positions of the opening list, or in the five own moves after it |
+| Middlegame: attack, defence | At least two pieces aim at squares around a king. Attack also needs more than the opponent has |
+| Middlegame: transition, no attack | Without an attack: no queens or at most eight pieces, or everything else |
+| Middlegame: kind of mistake | Tactical, positional, bad trade, bad pawn move |
+| Middlegame: tactical mistakes by motif | What the strong move does: mate, material, fork, pin or skewer, discovered attack, taking back after a wrong capture, another check, another capture. Also split by who had the chance |
+| Middlegame: other captures in detail | A pawn hung or not taken, a good even trade allowed or missed, a pawn trade, a removed or overloaded defender, a sacrifice, a counterstrike elsewhere |
+| Middlegame: bad trades by kind | Bishop for knight, knight for bishop, same minor pieces, rooks, queens. Measured by the trades of that kind which the opponent took back, so looking for them is no mistake |
+| Middlegame: missed plan | No tactical motif, and the better move was a lever, another pawn move, a rook on an open file, an outpost, an even trade or another quiet piece move |
+| Middlegame: wrong lever, weakened pawns or king | The mistake was a lever, made isolated or doubled pawns, or moved a pawn in front of the king |
+| Endgames by material | Pawns, rooks, bishops, knights, bishop against knight, queens, and the mixed ones |
+
+These areas need three standard errors for a verdict, because there are many of them.
+
+Time needs clocks in the game, hasty mistakes also the time control. Over-the-board PGN files usually have neither.
+
+Openings (`src/analysis/openings.ts`) are recognised by position with the free [list of Lichess](https://github.com/lichess-org/chess-openings) (CC0, `node scripts/openings.mjs` updates it). They are judged by the winning chances after ten moves, compared with the usual value of the same opening and colour, from eight games on. Collective names such as "King's Pawn Game" cover very different lines, so their verdict says less. German names are in `src/components/opening-names.ts`. A test fails if an update of the list brings a name without one.
+
+## Amount and comparison
+
+The page answers two questions separately. "Where do most mistakes happen?" counts all mistakes by kind and by phase, without weights and without other players (`totals` in `src/analysis/profile.ts`). This shows where there is most to gain. "What do you do differently from equally strong players?" shows strengths and weaknesses. Each skill has two bars with the weighted rate of the player and of others, in percent: the share of the games in which it happens at least once, or the share of the chances, for example of the trades of the same kind. The share of others is moved to the games of the player, so that it fits to the ratio (`rateOf`). The areas can be sorted by comparison or by amount.
+
+### Comparison
+
+The rates are compared with players of the same rating and time control (`src/analysis/reference.ts`), computed from 3673 public Lichess games of December 2026 and before, about 229,000 moves of players rated 700 to 2300. To compute them again from a file of the Lichess games API with `evals=true&clocks=true`:
+
+```
+node scripts/reference.mjs games.ndjson
+```
+
+Known limits of the comparison: Ratings from elsewhere are moved to the Lichess scale. For Chess.com the offset comes from the player's own ratings on both sites, with the same time control in the same half year, and is pulled towards the rough average of +200 (`ownOffsets`). Over the board it is always +300: that rating already contains nerves or more care, so the comparison is with players who are as strong there. Over-the-board games are compared with classical games on Lichess. The reference games are those that somebody had analysed, not a random sample.
+
+A strength or weakness needs a difference of at least a quarter and 2.5 standard errors (`src/analysis/profile.ts`). With too few typical cases to expect, at least about six, the page says how many games are missing. Progress compares the last three months with the time before, against one fixed rating, so that a rising rating does not hide it.
+
+As a check, 1166 games of the reference players counted as those of one player give 0.8 to 1.1 for most skills. Only the rarest ones scatter more (0.6 to 1.7, none of them certain). In 48 games analysed both by Lichess and here, 63 of the 65 named mistakes of Lichess were named the same here, and 9 more were found only here.
+
+### What is shown at once
+
+The page has five topics: tactics, opening, middlegame, endgame, time and advantage. Each shows its proven strengths and weaknesses, or else the most significant single result (`src/components/highlights.ts`). All other areas are folded away, as are the import after the first visit, the list of games, further books and the scales on which the player is like others.
+
+### Over the board and online
+
+With analysed games of both kinds a table compares them side by side, each with players of the same strength. A switch limits the whole section to one kind. Both parts share the scales (`only` in `buildProfile`).
+
+## Type of player
+
+`src/analysis/traits.ts` measures how a game was played, not how well:
+
+| Trait | Measure |
+|---|---|
+| Waits or advances | Share of the first 15 own moves that enter the opponent's half |
+| Whole board or king | Share of the middlegame with at least two own pieces next to the enemy king |
+| Trades or keeps pieces | Pieces on the board after 20 moves |
+| Open or closed centre | Pawns on the d and e files after 15 moves |
+| Guards or gives material | At least a pawn behind for four half moves in the first 15 moves, without a bad position |
+| Same minor pieces or not | Bishop against knight after 20 moves |
+
+`src/analysis/style.ts` compares each trait with players of the same rating, time control and colour. The unit of the scales is the scatter between players, estimated from 159 players with at least eight games each. The traits that clearly differ choose one of six types, otherwise it is an all-rounder. At least 100 games are needed.
+
+The results compare the score with the one expected from both ratings, in games with much and with little of a trait. What everybody gains from a trait is subtracted, because attacking games are won more often anyway.
+
+Openings are suggested by the games they led to for other players, only sound ones with at least 30 games. Style decides, but clear results come first. The openings the player chose at least three times in the last twelve months are ranked by the same measure. This is a rough guide: the differences between openings are small compared with those between games.
+
+`node scripts/style.mjs games.ndjson` computes the values (`src/analysis/style-values.json`) from the same file as above.
+
+## Backup
+
+Games with their analysis, training progress and settings can be saved to a JSON file and loaded in another browser (`src/state/backup.ts`). Loading adds to what is there. Every entry is checked first, moves have to be legal and links have to lead to Lichess or Chess.com.
+
+Database and settings still carry the first name of the project, `schachplan`, because a new one would lose stored games.
+
+## Stored results
+
+Replaying a thousand games took about 15 seconds with chess.js. The own board in `src/analysis/chess.ts` needs less than half a second for the same results, `tests/chess.test.ts` compares both. Loading is still faster, so everything that is computed from one game alone is stored next to it in IndexedDB (`src/analysis/results.ts`). A stored result is only used if the game and the rules are unchanged. The rules are recognised by a hash of `src/analysis`, which `scripts/rules-version.ts` adds at build time.
+
+## Own mistakes as puzzles
+
+Every mistake becomes a puzzle (`src/training`). Mistakes in blitz and bullet with less than 10 seconds on the clock are left out. The same position after the same moves is one puzzle.
+
+- A round has 10 puzzles: 4 from games over the board, 3 from classical, 2 from rapid and 1 from all other online games. If a group is empty, repetitions fill its place, then the most important group. Inside a group repetitions come first, then new puzzles at random, large mistakes more likely.
+- Stockfish looks at each position again with 400,000 nodes. If the move from the game turns out to be good enough, the puzzle is dropped for good.
+- Every move that costs less than 8 percentage points of winning chances is right. The engine differs by a few points between two runs, so slightly inaccurate moves pass. For missed mates only a move that keeps the forced mate is right.
+- The first try counts. A wrong answer returns the next day, then after 3, 7, 21, 60 and 180 days. What is solved at once returns after 21 days.
+
+The progress is stored in IndexedDB under the moves that lead to the position, so it survives when games are removed and imported again.
+
+## Weekly plan
+
+`src/plan/plan.ts` turns hours and days per week into sessions with fixed rules:
+
+- The split is a rule of thumb: 35% long games, 25% tactics, 10% each for own mistakes as puzzles, own games, endgames and openings. Each weakness moves 5% from games to its own activity, at most 15% in total.
+- Games come first, the longest time control that fits into every day. Without 30 minutes per day there is none.
+- Tactics are spread over all days that have time left besides a game. Two units on weaknesses are followed by a mixed one.
+- Weaknesses choose the Lichess puzzle theme: mates `mateIn1` to `mateIn3` by rating, captures `hangingPiece`, forks `fork`, pins `pin`, discovered attacks `discoveredAttack`, defenders `capturingDefender`, sacrifices `sacrifice`, counterstrikes `intermezzo`. A weak motif replaces the group it belongs to. From 1.5 times the typical rate on, the plan starts with the level "Easier". Few saved games choose `defensiveMove`.
+- `kingsideAttack` for the own attack, `defensiveMove` for defending the king.
+- Weak endgames choose the Lichess theme of their material, `endgame` if there is none, weak openings come first in Zugkraft. Time trouble, hasty mistakes, wasted wins, the middlegame and the areas of the opening get a habit to practise, at most three at once. The first one is the resolution for the long games.
+- Weaknesses without puzzles on Lichess, for example wrong trades, are practised with the own mistakes of that kind (`src/training/topics.ts`), at most two per week. The longest units go to them. In turn with them comes the most frequent mistake of the middlegame, whether or not others make it as often. Wrong trades are mixed with missed ones, because otherwise the answer would always be not to trade.
+- Books about trades and strategy are only listed if that is a weakness, and then first.
+
+Books and courses are kept by hand in `src/plan/material.ts`. Only add titles that were checked with a publisher, shop or library. The levels are rough estimates of this project.
+
+## Development
+
+```
+npm install
+npm run dev      # http://localhost:5181
+npm test         # unit tests
+npm run e2e      # browser tests
+npm run build    # type check and build
+```
+
+`.github/workflows/publish.yml` runs all of this for every pull request. A state of `main` that passes is published on GitHub Pages.
+
+Licence: GPL-3.0-or-later
