@@ -24,6 +24,13 @@
   const LANGUAGES = { de: () => t('Deutsch', 'German'), en: () => t('Englisch', 'English') }
   const languagesOf = (m: Material) => (m.language === 'both' || m.translation ? t('Deutsch und Englisch', 'German and English') : LANGUAGES[m.language]())
 
+  /** The same reviewer can have two pages about a book */
+  function source(m: Material, i: number): string {
+    const by = m.reviews![i].by
+    const before = m.reviews!.slice(0, i).filter((r) => r.by === by).length
+    return before ? `${by} (${before + 1})` : by
+  }
+
   function rate(event: Event & { currentTarget: HTMLInputElement }) {
     const n = event.currentTarget.valueAsNumber
     profile.setOwnRating(n >= 100 && n <= 3500 ? Math.round(n) : null)
@@ -33,13 +40,12 @@
 
 {#snippet title(m: Material)}
   {#if m.url}<a href={m.url} target="_blank" rel="noreferrer">{m.title}</a>{:else}<strong>{m.title}</strong>{/if}, {m.author}{#if m.published}, {m.published}{/if}
-  <span class="language">{languagesOf(m)}</span>{#if books.has(m.title)} <span class="fits">{t('hast du', 'you have it')}</span>{/if}
+  <span class="language">{languagesOf(m)}</span>{#if books.has(m.title)}{' '}<span class="fits">{t('hast du', 'you have it')}</span>{/if}
   {#if m.translation}<br /><span class="note">{m.language === 'en' ? t('Auf Deutsch', 'In German') : t('Auf Englisch', 'In English')}: {m.translation}</span>{/if}
   <br /><span class="note">
-    {#if m.reviews}{t('Eingestuft nach', 'Level based on')}: {#each m.reviews as r, i (r.url)}{i ? ', ' : ''}<a href={r.url} target="_blank" rel="noreferrer">{r.by}</a>{/each}
-    {:else}{t('Einstufung nur geschätzt', 'Level only estimated')}{/if}
+    {#if m.reviews}{t('Eingestuft nach', 'Level based on')}: {#each m.reviews as r, i (r.url)}{i ? ', ' : ''}<a href={r.url} target="_blank" rel="noreferrer">{source(m, i)}</a>{/each}
+    {:else}{t('Einstufung nur geschätzt', 'Level only estimated')}{/if}{#if m.kind === 'course'}{' · '}{t('kostenloser Kurs', 'free course')}{/if}
   </span>
-  {#if m.kind === 'course'}<span class="note">{t('kostenloser Kurs', 'free course')}</span>{/if}
 {/snippet}
 
 <section aria-labelledby="books">
@@ -66,7 +72,7 @@
   <div class="topics">
     {#each suggestions as { topic, best, others, near, shown } (topic)}
       <div class="card">
-        <h3>{TOPIC_NAMES[topic]()}
+        <h3>{TOPIC_NAMES[topic]()}{' '}
           {#if weak.includes(topic)}<span class="fits">{t('passt zu deiner Schwäche', 'fits your weakness')}</span>{:else if levers.includes(topic)}<span class="fits">{t('für dein nächstes Level', 'for your next level')}</span>{/if}
         </h3>
         <p><span class="note">{t('Am besten geeignet', 'Most suitable')}</span><br />{@render title(best)}</p>
@@ -89,6 +95,7 @@
   input { width: 9rem; font-size: 1rem; color: var(--text); }
   .topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.75rem), 1fr)); gap: 1rem; margin-top: 1rem; }
   .card { align-content: start; font-size: 0.95rem; }
+  h3 .fits { display: block; }
   .fits { font-size: 0.9rem; font-weight: normal; color: var(--good); }
   .language { font-size: 0.88rem; padding: 0.1rem 0.45rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
   ul { padding-left: 1.2rem; margin: 0.6rem 0 0; display: grid; gap: 0.5rem; }

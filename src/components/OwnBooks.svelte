@@ -67,7 +67,7 @@
   <ul aria-label={t('Deine Bücher', 'Your books')}>
     {#each books.all as b (b.title)}
       <li class="card">
-        <div><strong>{bookTitle(b.title)}</strong><br /><span class="note">{TOPIC_NAMES[b.topic]()}{#if isFinished(b)} · {t('fertig gelesen', 'finished')}{/if}</span></div>
+        <div><strong>{bookTitle(b.title)}</strong><br /><span class="note">{TOPIC_NAMES[b.topic]()}{#if isFinished(b)}{' · '}{t('fertig gelesen', 'finished')}{/if}</span></div>
         <div class="pages">
           <label>{t('Ich bin auf Seite', 'I am on page')}<input type="number" min="0" max={b.pages ?? MAX_PAGE} value={b.page} onchange={(e) => setPage(b, e)} /></label>
           <label>{t('Seiten insgesamt', 'Pages in total')}<input type="number" min="1" max={MAX_PAGE} value={b.pages} onchange={(e) => setPages(b, e)} /></label>

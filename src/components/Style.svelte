@@ -249,7 +249,7 @@
             <h4>{t(`Statt ${localName(c.name)}`, `Instead of the ${localName(c.name)}`)}</h4>
             <p>{t('Diese Eröffnung läuft bei dir sicher schlechter als erwartet. Lerne sie gründlicher oder versuche:', 'This opening clearly does worse than expected for you. Study it more or try:')}</p>
             <ul class="plain">
-              {#each c.instead as i (i.name)}<li>{localName(i.name)}{#if i.because.length} <small>({i.because.map((b) => TRAITS[b.trait][b.high ? 'high' : 'low']()).join(', ')})</small>{/if}</li>{/each}
+              {#each c.instead as i (i.name)}<li>{localName(i.name)}{#if i.because.length}{' '}<small>({i.because.map((b) => TRAITS[b.trait][b.high ? 'high' : 'low']()).join(', ')})</small>{/if}</li>{/each}
             </ul>
           </div>
         {/each}

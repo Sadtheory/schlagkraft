@@ -51,7 +51,7 @@
         <p>{t('Du siehst Stellungen aus deinen Partien, in denen du einen Fehler gemacht hast. Finde einen besseren Zug.', 'You see positions from your games in which you made a mistake. Find a better move.')}</p>
       {/if}
       <p class="note">
-        {#if training.topic}{topic}: {/if}{plural(counts.fresh, 'neue Aufgabe', 'neue Aufgaben', 'new puzzle', 'new puzzles')} · {plural(counts.due, 'Wiederholung', 'Wiederholungen', 'repetition', 'repetitions')} {t('fällig', 'due')} · {counts.learned.toLocaleString(locale())} {t('gelernt', 'learned')}
+        {#if training.topic}{topic}:{' '}{/if}{plural(counts.fresh, 'neue Aufgabe', 'neue Aufgaben', 'new puzzle', 'new puzzles')} · {plural(counts.due, 'Wiederholung', 'Wiederholungen', 'repetition', 'repetitions')} {t('fällig', 'due')} · {counts.learned.toLocaleString(locale())} {t('gelernt', 'learned')}
       </p>
       {#if open}
         <div class="row">

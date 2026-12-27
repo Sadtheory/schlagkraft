@@ -99,13 +99,13 @@
 
   const time = (minutes: number) => {
     const h = Math.floor(minutes / 60)
-    return [h ? `${h} h` : '', minutes % 60 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ')
+    return [h ? `${h}\u00a0h` : '', minutes % 60 ? `${minutes % 60}\u00a0min` : ''].filter(Boolean).join(' ')
   }
 
   function text(s: Session): string {
     switch (s.activity) {
       case 'play':
-        return [t(`Spiele ${s.clock}, am Brett oder online.`, `Play ${s.clock}, over the board or online.`), plan.habits.length ? `${t('Dein Vorsatz:', 'Your resolution:')} ${HABITS[plan.habits[0]]!()}` : ''].join(' ')
+        return [t(`Spiele ${s.clock}, am Brett oder online.`, `Play ${s.clock}, over the board or online.`), plan.habits.length ? `${t('Dein Vorsatz:', 'Your resolution:')} ${HABITS[plan.habits[0]]!()}` : ''].filter(Boolean).join('\n')
       case 'review':
         return t('Geh deine letzte lange Partie erst ohne Engine durch. Sieh dir danach an, wo Stockfish etwas anderes spielt.', 'Go through your last long game without an engine first. Then look where Stockfish plays something else.')
       default:
@@ -227,7 +227,7 @@
         <ul>
           {#each sessions as s (s.activity)}
             <li class={{ done: isDone(i, s) }}>
-              <label class="tick"><input type="checkbox" checked={isDone(i, s)} aria-label={t(`${ACTIVITIES[s.activity]()} an Tag ${i + 1} erledigt`, `${ACTIVITIES[s.activity]()} on day ${i + 1} done`)} onchange={() => week.toggle(plan, i, s)} /> <strong>{ACTIVITIES[s.activity]()}</strong></label> <span class="note">{time(s.minutes)}</span><br />
+              <label class="tick"><input type="checkbox" checked={isDone(i, s)} aria-label={t(`${ACTIVITIES[s.activity]()} an Tag ${i + 1} erledigt`, `${ACTIVITIES[s.activity]()} on day ${i + 1} done`)} onchange={() => week.toggle(plan, i, s)} /><strong>{ACTIVITIES[s.activity]()}</strong></label> <span class="note">{time(s.minutes)}</span><br />
               {#if s.book}{@render reading(current(s.book))}{#if s.focus || s.activity === 'endgame' || s.activity === 'openings'}<br />{t('Danach:', 'Then:')}{/if}{/if}
               {#if s.focus}
                 {t('Lichess-Aufgaben', 'Lichess puzzles')} <a href="https://lichess.org/training/{s.focus.theme}" target="_blank" rel="noreferrer">{THEMES[s.focus.theme]()}</a>, {t('Schwierigkeitsgrad', 'difficulty')} {t('„', '“')}{level(s.focus)}{t('“', '”')}.
@@ -245,7 +245,7 @@
                 {:else}
                   {PRINCIPLES()} <span class="note">{t(`Züge auswendig zu lernen lohnt sich erst ab etwa ${THEORY_FROM}.`, `Learning moves by heart only pays from about ${THEORY_FROM} on.`)}</span>
                 {/if}
-              {:else}{text(s)}{/if}
+              {:else}<span class="text">{text(s)}</span>{/if}
               {#if s.book && isDone(i, s) && books.has(s.book.title)}<label class="page">{t('Jetzt auf Seite', 'Now on page')} <input type="number" min="0" max={current(s.book).pages ?? MAX_PAGE} value={current(s.book).page} onchange={(e) => setPage(current(s.book!), e)} /></label>{/if}
             </li>
           {/each}
@@ -298,20 +298,25 @@
   .inputs { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.8rem; }
   .inputs label { display: grid; gap: 0.25rem; font-size: 0.9rem; color: var(--text-dim); }
   .inputs input, .inputs select { width: 9rem; font-size: 1rem; color: var(--text); }
-  .reasons { margin: 0.3rem 0 0.8rem; padding-left: 1.2rem; }
+  .reasons { margin: 0.5rem 0 1rem; padding-left: 1.2rem; display: grid; gap: 0.6rem; max-width: 70ch; }
+  .reasons .note { display: block; }
+  .text { white-space: pre-line; }
   .days { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14.375rem, 1fr)); gap: 1rem; }
   .days .card { align-content: start; }
-  .days ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.7rem; font-size: 0.95rem; }
+  .days ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; font-size: 0.95rem; }
+  /* The text stands below the name of the session and not below its box */
+  .days ul > li { padding-left: 1.6rem; }
   .days h3 { margin: 0; }
   .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
   .tabs button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
   .week { margin-bottom: 1rem; max-width: 40rem; }
   .week progress { width: 100%; height: 0.5rem; accent-color: var(--accent); }
   .days .tick { display: inline; color: inherit; font-size: inherit; cursor: pointer; }
-  .tick input { accent-color: var(--accent); margin-right: 0.2rem; }
+  .tick input { accent-color: var(--accent); margin: 0 0.55rem 0 -1.6rem; vertical-align: -0.15rem; }
   .done > .tick strong { color: var(--good); }
   .days .page { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
   .page input { width: 6rem; padding: 0.25rem 0.5rem; color: var(--text); }
+  .start + .note { white-space: nowrap; }
   .start { padding: 0.25rem 0.6rem; margin-top: 0.3rem; }
   a, summary { color: var(--accent); }
   summary { cursor: pointer; }

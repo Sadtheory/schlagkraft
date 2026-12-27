@@ -277,6 +277,15 @@
   {/each}
 {/snippet}
 
+{#snippet group(title: string, items: string[], look = '')}
+  {#if items.length}
+    <div class="group">
+      <strong class={look}>{title}</strong>
+      <ul>{#each items as item (item)}<li>{item}</li>{/each}</ul>
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet side(m: SkillResult)}
   <td class={m.verdict}>
     <span aria-hidden="true">{label(m).icon}</span> {label(m).text}
@@ -335,9 +344,13 @@
         <Amounts totals={result.totals} mistakes={result.mistakes} />
       {/if}
       <h3>{t('Was machst du anders als gleich starke Spieler?', 'What do you do differently from equally strong players?')}</h3>
-      {#if weak.length}<p><strong class="weakness">{t('Schwächen', 'Weaknesses')}:</strong> {weak.join(', ')}</p>{/if}
-      {#if strong.length}<p><strong class="strength">{t('Stärken', 'Strengths')}:</strong> {strong.join(', ')}</p>{/if}
-      {#if view === 'all' && striking.length}<p><strong>{t('Am Brett fällt auf', 'Striking over the board')}:</strong> {striking.map((m) => `${abilityInList(m.skill)} (${cases(m)})`).join(', ')}</p>{/if}
+      <div class="groups">
+        {@render group(t('Schwächen', 'Weaknesses'), weak, 'weakness')}
+        {@render group(t('Stärken', 'Strengths'), strong, 'strength')}
+        {#if view === 'all'}{@render group(t('Am Brett fällt auf', 'Striking over the board'), striking.map((m) => `${abilityInList(m.skill)} (${cases(m)})`))}{/if}
+        {@render group(t('Eher schwächer, aber noch nicht sicher', 'Rather weaker, but not certain yet'), suspects, 'dim')}
+        {@render group(t('Eher stärker, aber noch nicht sicher', 'Rather stronger, but not certain yet'), hopes, 'dim')}
+      </div>
       {#if !weak.length && !strong.length}
         <p>
           {t(
@@ -352,15 +365,17 @@
           <button type="button" class="link" onclick={() => library.setFrom({ ...library.from, on: false })}>{t('Alle Partien zählen', 'Count all games')}</button>
         </p>
       {/if}
-      {#if suspects.length}<p class="note">{t('Eher schwächer, aber noch nicht sicher', 'Rather weaker, but not certain yet')}: {suspects.join(', ')}</p>{/if}
-      {#if hopes.length}<p class="note">{t('Eher stärker, aber noch nicht sicher', 'Rather stronger, but not certain yet')}: {hopes.join(', ')}</p>{/if}
       <h3>{t('Das Wichtigste zu jedem Thema', 'The most important of each topic')}</h3>
-      <p class="note">
-        {t(
-          'Jeder Bereich heißt nach dem, was man dafür können muss. Gezählt werden meist die Fehler dabei: Wer weniger macht als andere, hat dort eine Stärke. Hier steht, wo du deutlich abweichst, und zu jedem Thema mindestens das Auffälligste. „8 % der Partien“ heißt: In 8 von 100 Partien passiert der Fehler mindestens einmal. Die Balken zeigen deine bisherigen Partien. „Vermutlich 20 % öfter“ ist vorsichtiger: So groß bleibt der Abstand vermutlich, wenn man den Zufall abzieht. „Andere“ sind Spieler mit deiner Wertung und Bedenkzeit. Klapp eine Zeile auf, dann siehst du deine letzten Beispiele auf dem Brett.',
-          'Each area is named after what it takes. Mostly the mistakes in it are counted: whoever makes fewer than others has a strength there. This shows where you clearly differ, and for each topic at least the most striking result. “8% of the games” means that it happens at least once in 8 of 100 games. The bars show your games so far. “Probably 20% more often” is more careful: that is how large the difference probably stays without the part that is chance. “Others” are players with your rating and time control. Open a row to see your latest examples on the board.',
-        )}
-      </p>
+      <p class="note">{t('Hier steht, wo du deutlich abweichst, und zu jedem Thema mindestens das Auffälligste. Klapp eine Zeile auf, dann siehst du deine letzten Beispiele auf dem Brett.', 'This shows where you clearly differ, and for each topic at least the most striking result. Open a row to see your latest examples on the board.')}</p>
+      <details class="method">
+        <summary>{t('So liest du die Zahlen', 'How to read the numbers')}</summary>
+        <ul class="terms">
+          <li><strong>{t('Bereiche', 'Areas')}</strong> {t('heißen nach dem, was man dafür können muss. Gezählt werden meist die Fehler dabei. Wer weniger macht als andere, hat dort eine Stärke.', 'are named after what they take. Mostly the mistakes in them are counted. Whoever makes fewer than others has a strength there.')}</li>
+          <li><strong>{t('„Andere“', '“Others”')}</strong> {t('sind Spieler mit deiner Wertung und Bedenkzeit.', 'are players with your rating and time control.')}</li>
+          <li><strong>{t('„8 % der Partien“', '“8% of the games”')}</strong> {t('heißt: In 8 von 100 Partien passiert der Fehler mindestens einmal. Die Balken zeigen deine bisherigen Partien.', 'means that it happens at least once in 8 of 100 games. The bars show your games so far.')}</li>
+          <li><strong>{t('„Vermutlich 20 % öfter“', '“Probably 20% more often”')}</strong> {t('ist vorsichtiger: So groß bleibt der Abstand vermutlich, wenn man den Zufall abzieht.', 'is more careful: that is how large the difference probably stays without the part that is chance.')}</li>
+        </ul>
+      </details>
       <div class="order" role="group" aria-label={t('Reihenfolge', 'Order')}>
         <button type="button" aria-pressed={order === 'verdict'} onclick={() => (order = 'verdict')}>{t('Nach Vergleich', 'By comparison')}</button>
         <button type="button" aria-pressed={order === 'count'} onclick={() => (order = 'count')}>{t('Nach Menge', 'By amount')}</button>
@@ -469,6 +484,12 @@
   .order { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .order button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
   .area { font-size: 1rem; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem 1.5rem; margin: 0.6rem 0 1rem; }
+  .group ul, .terms { list-style: disc; padding-left: 1.2rem; margin: 0.3rem 0 0; gap: 0.25rem; }
+  .terms { gap: 0.5rem; margin: 0.6rem 0 1rem; max-width: 70ch; font-size: 0.95rem; }
+  .dim { color: var(--text-dim); }
+  .text > .note { display: block; }
+  .method { margin: 0.5rem 0 0.8rem; }
   .provisional { border-left: 3px solid var(--accent); padding-left: 0.8rem; }
   .trend { font-size: 0.9rem; white-space: nowrap; }
   h3 { margin: 1.1rem 0 0.6rem; }
