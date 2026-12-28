@@ -13,16 +13,20 @@
   import Style from './components/Style.svelte'
   import Updates from './components/Updates.svelte'
   import Training from './components/Training.svelte'
+  import { takeReturn } from './import/lichess-login'
   import { analysis } from './state/analysis.svelte'
   import { language, t } from './state/i18n.svelte'
   import { library } from './state/library.svelte'
   import { updates } from './state/updates.svelte'
   import { profile } from './state/profile.svelte'
 
+  /** Set if Lichess has just sent the visitor back, see lichess-login.ts */
+  const back = takeReturn()
+
   profile.preload()
   let importing = $state(true)
   void library.load().then(() => {
-    importing = !library.all.length
+    importing = !library.all.length || !!back
     analysis.resume()
     void updates.run()
   })
@@ -65,7 +69,7 @@
         <div class="cards">
           <AccountImport site="lichess" />
           <AccountImport site="chesscom" />
-          <PgnImport />
+          <PgnImport {back} />
           <Backup />
         </div>
         <label class="check auto"><input type="checkbox" checked={updates.enabled} onchange={(e) => updates.setEnabled(e.currentTarget.checked)} /> {t('Neue Partien von Lichess und Chess.com beim Öffnen der Seite selbst holen', 'Get new games from Lichess and Chess.com by itself when the page is opened')}</label>

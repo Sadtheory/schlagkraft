@@ -11,6 +11,10 @@ export interface RawGame {
   result: string
   /** taken from the games around it, if the game has no date itself */
   assumedDate?: number
+  /** the assumed date is only the latest possible one */
+  latest?: boolean
+  /** the colour of the player, if the names do not tell */
+  me?: Color
   /** known without a TimeControl tag */
   speed?: Speed
 }
@@ -134,7 +138,7 @@ export function pgnDate(value: string | undefined): number | null {
   return Date.UTC(Number(m[1]), month - 1, day, 12)
 }
 
-const dateOf = (tags: Record<string, string>) => pgnDate(tags.UTCDate ?? tags.Date) ?? pgnDate(tags.EventDate)
+const dateOf = (tags: Record<string, string>) => pgnDate(tags.UTCDate || tags.Date) ?? pgnDate(tags.EventDate)
 
 /** Below this share of neighbours in the same order a file is not sorted by date */
 const SORTED_FROM = 0.9
@@ -143,7 +147,23 @@ const SORTED_FROM = 0.9
  * Collections and studies are mostly sorted by date. There a game without a date was played between its
  * neighbours. At the ends of the file it gets the date of the only one. Call it once for each file.
  */
-export function assumeDates(games: RawGame[]): RawGame[] {
+export function assumeDates(file: RawGame[]): RawGame[] {
+  const created = file.map((g) => createdAt(g.tags))
+  const games = betweenNeighbours(file.map((g, i) => (created[i] === null ? g : { ...g, tags: { ...g.tags, Date: '', UTCDate: '' } })))
+  // Nobody enters a game before it was played
+  return games.map((g, i) => (created[i] === null ? g : { ...g, assumedDate: Math.min(g.assumedDate ?? Infinity, created[i]), latest: g.assumedDate === undefined }))
+}
+
+/** Neither the game nor the games around it say when it was played */
+export const isUndated = (game: RawGame) => dateOf(game.tags) === null && (game.assumedDate === undefined || !!game.latest)
+
+/** For a chapter without a date Lichess writes the day on which the chapter was made, as `Date` and as `UTCDate` */
+function createdAt(tags: Record<string, string>): number | null {
+  if (!tags.ChapterURL || !tags.UTCDate || tags.UTCDate !== tags.Date || sourceOf(tags) !== 'otb') return null
+  return pgnDate(tags.UTCDate)
+}
+
+function betweenNeighbours(games: RawGame[]): RawGame[] {
   const dates = games.map((g) => dateOf(g.tags))
   const known = dates.filter((d) => d !== null)
   const steps = known.slice(1).map((d, i) => d - known[i]).filter((step) => step !== 0)
@@ -218,8 +238,8 @@ export function gamesFromPgn(raw: RawGame[], names: ReadonlySet<string>): { game
 
   for (const game of raw) {
     const { tags, clocks, result, assumedDate } = game
-    const isWhite = names.has(tags.White)
-    if (isWhite === names.has(tags.Black)) {
+    const isWhite = game.me ? game.me === 'white' : names.has(tags.White)
+    if (!game.me && isWhite === names.has(tags.Black)) {
       skip('notPlayer')
       continue
     }
@@ -244,10 +264,11 @@ export function gamesFromPgn(raw: RawGame[], names: ReadonlySet<string>): { game
     }
     const color: Color = isWhite ? 'white' : 'black'
     const source = sourceOf(tags)
-    const url = [tags.Link, tags.Site].find(isGameLink)
-    const date = tags.UTCDate ?? tags.Date
+    const url = [tags.Link, tags.Site, tags.ChapterURL].find(isGameLink)
+    const date = tags.UTCDate || tags.Date
     games.push({
-      id: pgnId(source, url) ?? `pgn:${hash([tags.White, tags.Black, date, tags.Round, san.join(' ')].join('|'))}`,
+      // Without names only the chapter tells two short games with the same moves apart
+      id: pgnId(source, url) ?? `pgn:${hash([...(game.me ? [tags.ChapterURL] : [tags.White, tags.Black, date, tags.Round]), san.join(' ')].join('|'))}`,
       source,
       playedAt: dateOf(tags) ?? assumedDate ?? null,
       color,
@@ -264,6 +285,16 @@ export function gamesFromPgn(raw: RawGame[], names: ReadonlySet<string>): { game
     })
   }
   return { games, skipped }
+}
+
+/** Two games of this length with the same moves are the same game */
+const COPY_FROM = 40
+
+/** Leaves out games that are known from elsewhere, such as a study with games that were also loaded as a file */
+export function withoutCopies(games: Game[], known: Game[]): Game[] {
+  const key = (g: Game) => `${g.color} ${g.moves.join(' ')}`
+  const ids = new Map(known.filter((g) => g.moves.length >= COPY_FROM).map((g) => [key(g), g.id]))
+  return games.filter((g) => (ids.get(key(g)) ?? g.id) === g.id)
 }
 
 /** Same id as the direct import, so a game never counts twice */

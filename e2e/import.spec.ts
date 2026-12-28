@@ -109,3 +109,131 @@ test('takes everything to another browser with a backup', async ({ page, browser
   await expect(other.getByRole('heading', { name: '2 Partien' })).toBeVisible()
   await other.context().close()
 })
+
+test('imports tournament games from a Lichess study', async ({ page }) => {
+  let asked = ''
+  let status = 403
+  const chapter = (n: number, result: string) => pgn('Muster, Anna', `Ben ${n}`, `${year - 1}.12.0${n}`, result).replace('\n\n', `\n[ChapterURL "https://lichess.org/study/AbCd1234/chapter${n}"]\n\n`)
+  await page.route('https://lichess.org/api/study/**', (route) => {
+    asked = route.request().url()
+    return route.fulfill({ status, body: chapter(1, '1-0') + chapter(2, '0-1') + chapter(3, '*'), headers: { 'access-control-allow-origin': '*' } })
+  })
+  await page.goto('/')
+  const card = page.getByRole('region', { name: 'Turnierpartien' })
+  const link = card.getByLabel('Oder Link zu deiner Lichess-Studie')
+  const load = card.getByRole('button', { name: 'Studie laden' })
+  await link.fill('https://lichess.org/abcdefgh')
+  await load.click()
+  await expect(card.getByRole('status')).toContainText('Das ist kein Link zu einer Studie')
+
+  await link.fill('https://lichess.org/study/AbCd1234/EfGh5678')
+  await load.click()
+  await expect(card.getByRole('status')).toContainText('nicht öffentlich')
+  await expect(card.getByRole('button', { name: 'Bei Lichess anmelden' })).toBeVisible()
+
+  status = 200
+  await load.click()
+  await expect(card.getByRole('checkbox', { name: /Muster, Anna/ })).toBeChecked()
+  expect(asked).toContain('/api/study/AbCd1234.pgn')
+  await card.getByRole('button', { name: 'Übernehmen' }).click()
+  await expect(card.getByRole('status')).toContainText('2 neue Partien · 1 ohne Ergebnis. Lade die Studie noch einmal')
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  // The link stays for the next tournament
+  await page.reload()
+  await page.getByRole('heading', { name: 'Partien holen' }).click()
+  await expect(link).toHaveValue('https://lichess.org/study/AbCd1234/EfGh5678')
+})
+
+test('asks for colour, result and month where a study does not tell them', async ({ page }) => {
+  const made = `${year - 1}.11.20`
+  const chapter = (n: number) => `[Event "Club: Kapitel ${n}"]\n[Date "${made}"]\n[Result "*"]\n[ChapterName "Kapitel ${n}"]\n[ChapterURL "https://lichess.org/study/AbCd1234/chapter${n}"]\n[UTCDate "${made}"]\n\n${MOVES} *\n\n`
+  await page.route('https://lichess.org/api/study/**', (route) => route.fulfill({ body: chapter(1) + chapter(2) + chapter(3), headers: { 'access-control-allow-origin': '*' } }))
+  await page.goto('/')
+  const card = page.getByRole('region', { name: 'Turnierpartien' })
+  const load = async () => {
+    await card.getByLabel('Oder Link zu deiner Lichess-Studie').fill('https://lichess.org/study/AbCd1234')
+    await card.getByRole('button', { name: 'Studie laden' }).click()
+  }
+  await load()
+  const take = card.getByRole('button', { name: 'Übernehmen' })
+  await expect(take).toBeDisabled()
+  await expect(card.getByLabel('Kapitel 1: Jahr')).toHaveCount(0)
+  await card.getByLabel('Kapitel 1: Deine Farbe').selectOption('Schwarz')
+  await card.getByLabel('Kapitel 1: Ergebnis').selectOption('0-1')
+  await card.getByLabel('Kapitel 1: Monat').selectOption('März')
+  await card.getByLabel('Kapitel 1: Jahr').fill(String(year - 1))
+  await card.getByLabel('Kapitel 2: Deine Farbe').selectOption('Weiß')
+  await card.getByLabel('Kapitel 2: Ergebnis').selectOption('1/2-1/2')
+  await card.getByLabel('Kapitel 3: Deine Farbe').selectOption('Überspringen')
+  await expect(card.getByLabel('Kapitel 3: Ergebnis')).toHaveCount(0)
+  await card.getByLabel('Alle: Jahr').fill(String(year - 2))
+  await take.click()
+  await expect(card.getByRole('status')).toHaveText('2 neue Partien · 1 übersprungen')
+  await expect(page.locator('tbody tr').first()).toContainText(`15.3.${year - 1}`)
+  await expect(page.locator('tbody tr').last()).toContainText(`1.7.${year - 2}`)
+
+  // Another time the answers are still there
+  await page.reload()
+  await page.getByRole('heading', { name: 'Partien holen' }).click()
+  await load()
+  await expect(card.getByLabel('Kapitel 1: Deine Farbe')).toHaveValue('black')
+  await expect(card.getByLabel('Kapitel 3: Deine Farbe')).toHaveValue('skip')
+  await expect(card.getByLabel('Kapitel 2: Jahr')).toHaveValue(String(year - 2))
+  await card.getByRole('button', { name: 'Übernehmen' }).click()
+  await expect(card.getByRole('status')).toContainText('2 schon vorhanden')
+})
+
+for (const allowed of [true, false]) {
+  test(`${allowed ? 'loads a private study after a login' : 'loads nothing if the access is refused'} on Lichess`, async ({ page }) => {
+    const calls: string[] = []
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Authorization', 'access-control-allow-methods': 'GET, POST, DELETE' }
+    await page.route('https://lichess.org/**', async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      if (url.pathname === '/oauth') {
+        const query = url.searchParams
+        calls.push(`ask ${query.get('scope')} ${query.get('code_challenge_method')}`)
+        const answer = new URLSearchParams({ state: query.get('state')!, ...(allowed ? { code: 'secret' } : { error: 'access_denied' }) })
+        return route.fulfill({ contentType: 'text/html', body: `<script>location.href = ${JSON.stringify(`${query.get('redirect_uri')}?${answer}`)}</script>` })
+      }
+      const permitted = request.headers().authorization === 'Bearer token1'
+      if (url.pathname === '/api/token') {
+        if (request.method() === 'DELETE') calls.push(`give back ${permitted}`)
+        else calls.push(`token ${new URLSearchParams(request.postData()!).get('code')}`)
+        return route.fulfill({ json: { access_token: 'token1' }, headers: cors })
+      }
+      calls.push(`study ${permitted}`)
+      return route.fulfill({ status: permitted ? 200 : 403, body: pgn('Muster, Anna', 'Ben', `${year - 1}.12.01`, '1-0'), headers: cors })
+    })
+    await page.goto('/')
+    const card = page.getByRole('region', { name: 'Turnierpartien' })
+    await card.getByLabel('Oder Link zu deiner Lichess-Studie').fill('https://lichess.org/study/AbCd1234')
+    await card.getByRole('button', { name: 'Studie laden' }).click()
+    await card.getByRole('button', { name: 'Bei Lichess anmelden' }).click()
+    if (allowed) {
+      await card.getByRole('checkbox', { name: /Muster, Anna/ }).check()
+      await card.getByRole('button', { name: 'Übernehmen' }).click()
+      await expect(card.getByRole('status')).toHaveText('1 neue Partie')
+      expect(calls).toEqual(['study false', 'ask study:read S256', 'token secret', 'study true', 'give back true'])
+    } else {
+      await expect(card.getByRole('status')).toContainText('Du hast den Zugriff nicht erlaubt')
+      expect(calls).toEqual(['study false', 'ask study:read S256'])
+    }
+    // Nothing of the login stays in the address or in the browser
+    expect(new URL(page.url()).search).toBe('')
+    expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toMatch(/token1|secret|verifier/)
+  })
+}
+
+test('ignores a login nobody asked for', async ({ page }) => {
+  let asked = false
+  await page.route('https://lichess.org/**', (route) => {
+    asked = true
+    return route.abort()
+  })
+  await page.goto('/?code=foreign&state=foreign')
+  await expect(page.getByRole('region', { name: 'Turnierpartien' }).getByRole('status')).toContainText('nicht mehr gültig')
+  expect(asked).toBe(false)
+  expect(new URL(page.url()).search).toBe('')
+})

@@ -6,7 +6,7 @@ Finds strengths and weaknesses in your chess games and builds a weekly training 
 
 ## Status
 
-- [x] 1. Import from Lichess, Chess.com, PGN and ChessBase, weighting
+- [x] 1. Import from Lichess, Chess.com, PGN, ChessBase and Lichess studies, weighting
 - [x] 2. Stockfish analysis (evaluations from Lichess are reused)
 - [x] 3. Strengths, weaknesses and progress over time
 - [x] 4. Weekly plan with Lichess puzzle settings, books and courses
@@ -28,6 +28,8 @@ Base weight, halved every six months (`src/model/weights.ts`):
 Over-the-board games get a minimum share of the result, so that hundreds of online games do not drown them out: 0.8 · n / (n + 12), where n is the sum of their age factors. So 7 games of today, one tournament, get 29%, 20 get 50% and 37 get 60%.
 
 In a PGN file sorted by date, a game without a date gets one between its neighbours. Without such neighbours it counts as one year old. Online games exported as PGN are recognised by their `Site` and `Link` tags and keep their online weight.
+
+Tournament games can also come from a Lichess study (`src/import/study.ts`), one game per chapter with the tags `White`, `Black` and `Result`. For a chapter without a date Lichess writes the day it was made. Such a game gets a date between its neighbours, at the latest that day. If the neighbours do not help, the player is asked for month and year. The player is also asked for their colour where names are missing, and for a missing result. The answers stay in the browser. For a private study the visitor logs in on lichess.org (`src/import/lichess-login.ts`, OAuth with PKCE, only `study:read`). The token stays in memory and is revoked right after loading. Games of at least 20 moves that are already there from another source are left out.
 
 ChessBase databases are read directly (`src/import/chessbase.ts`), the new format (`.2cbh`, `.2cbg`, `.2lid`) and the classic one (`.cbh`, `.cbg`, `.cbp`, `.cbt`). Only the main line, names, date, event, ratings and result are used. Comments, clock times and archives (`.cbv`) are not read. The formats are not documented. The reader follows [cbvault](https://github.com/itshak/cbvault) and is checked against the move table of [cbh2pgn](https://github.com/harshitpawar64/cbh2pgn), both under the MIT licence. The tests use small databases made for them.
 

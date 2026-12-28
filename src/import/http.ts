@@ -1,4 +1,4 @@
-export type ImportErrorKind = 'notFound' | 'rateLimit' | 'network' | 'server'
+export type ImportErrorKind = 'notFound' | 'forbidden' | 'rateLimit' | 'network' | 'server'
 
 export class ImportError extends Error {
   readonly kind: ImportErrorKind
@@ -18,6 +18,7 @@ export async function request(url: string, init?: RequestInit): Promise<Response
   }
   if (response.ok) return response
   if (response.status === 404) throw new ImportError('notFound')
+  if (response.status === 401 || response.status === 403) throw new ImportError('forbidden')
   if (response.status === 429) throw new ImportError('rateLimit')
   throw new ImportError('server')
 }

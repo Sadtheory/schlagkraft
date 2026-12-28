@@ -26,6 +26,7 @@
 
   const ERRORS: Record<ImportErrorKind, () => string> = {
     notFound: () => t(`Dieses Konto gibt es bei ${name} nicht.`, `This account does not exist on ${name}.`),
+    forbidden: () => t(`${name} gibt diese Partien nicht heraus.`, `${name} does not hand out these games.`),
     rateLimit: () => t(`${name} bremst gerade. Warte eine Minute und versuche es noch einmal.`, `${name} is limiting requests. Wait a minute and try again.`),
     network: () => t(`${name} ist nicht erreichbar. Prüfe deine Verbindung.`, `${name} cannot be reached. Check your connection.`),
     server: () => t(`${name} meldet einen Fehler. Versuche es später noch einmal.`, `${name} reports an error. Try again later.`),
