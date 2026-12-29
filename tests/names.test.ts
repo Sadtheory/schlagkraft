@@ -26,6 +26,7 @@ describe('names of skills', () => {
     expect(mistakeName('savedGame')).toBe('Verlorene Partien selten gerettet')
     expect(mistakeName('wastedWin')).toBe('Gewinnstellung vergeben')
     expect(mistakeName('bishopForKnight')).toBe('Falscher Abtausch (Läufer gegen Springer)')
+    expect(mistakeName('midPawnTrade')).toBe('Fehler beim Bauerntausch')
     expect([counted('hasty', 9), counted('wastedWin', 1), counted('savedGame', 2)]).toEqual(['9 Fehler', '1 vergebener Gewinn', '2 gerettete Partien'])
   })
 })

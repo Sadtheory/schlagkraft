@@ -18,6 +18,7 @@ export type Motif = (typeof MOTIFS)[number]
  * - trade: an even exchange that should not have been made
  * - pawn: a quiet pawn move
  * - positional: the rest
+ * An even trade gains no material, so a good one that was missed or allowed is no tactical mistake either.
  */
 export type MistakeKind = 'tactical' | 'trade' | 'pawn' | 'positional'
 
@@ -42,9 +43,9 @@ export interface TacticalError {
   /** null when no rule fits, for example for positional mistakes and longer combinations */
   motif: Motif | null
   kind: MistakeKind
-  /** only for tactical mistakes */
+  /** for tactical mistakes. For trades only if pawns were traded, or if the trade was missed or allowed instead of played */
   theme?: Theme
-  /** only for tactical mistakes: an own chance was missed, or a strong answer was allowed */
+  /** only with a theme: an own chance was missed, or a strong answer was allowed. Not for a pawn trade that was played. */
   side?: 'missed' | 'allowed'
   /** the move that was played, in SAN */
   played: string
@@ -300,9 +301,18 @@ function kindOf(chess: Chess, game: Game, ply: number, san: string, motif: Motif
   const best = game.best?.[ply + 1]
   const answer = best ? parse(chess, best) : find(chess, game.moves[ply + 1])
   chess.undo()
-  if (played.captured && VALUE[played.captured] === VALUE[played.piece] && played.piece !== 'p' && answer?.to === played.to) return 'trade'
+  if (played.captured && VALUE[played.captured] === VALUE[played.piece] && answer?.to === played.to) return 'trade'
   if (played.piece === 'p' && !played.captured) return 'pawn'
   return /[x+#]/.test(`${answer?.san ?? ''}${better ?? ''}`) ? 'tactical' : 'positional'
+}
+
+/** Kind, theme and side of a mistake */
+function sortOut(chess: Chess, game: Game, ply: number, san: string, motif: Motif | null, better: string | undefined): Pick<TacticalError, 'kind' | 'theme' | 'side'> {
+  const kind = kindOf(chess, game, ply, san, motif, better)
+  if (kind === 'trade' && /^[a-h]/.test(san)) return { kind, theme: 'pawnTrade' }
+  if (kind !== 'tactical') return { kind }
+  const found = themeOf(chess, game, ply, san, motif, better)
+  return { kind: found.theme === 'pieceTrade' || found.theme === 'pawnTrade' ? 'trade' : kind, ...found }
 }
 
 export const tacticsCache = new WeakMap<Game, GameTactics>()
@@ -333,8 +343,7 @@ export function tacticsOf(game: Game): GameTactics {
     const chess = new Chess(fens[ply])
     const san = game.moves[ply]
     const found = missedMate ? { motif: 'missedMate' as const, better: parse(chess, game.best?.[ply])?.san } : explain(chess, game, ply, san)
-    const kind = kindOf(chess, game, ply, san, found.motif, found.better)
-    result.errors.push({ ply, played: san, ...found, kind, ...(kind === 'tactical' ? themeOf(chess, game, ply, san, found.motif, found.better) : {}) })
+    result.errors.push({ ply, played: san, ...found, ...sortOut(chess, game, ply, san, found.motif, found.better) })
   }
   tacticsCache.set(game, result)
   return result

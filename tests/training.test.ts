@@ -106,7 +106,7 @@ describe('topics', () => {
     const list = puzzlesOf([g])
     expect(puzzlesAbout(list, 'hungPiece')).toEqual(list)
     expect(puzzlesAbout(list, 'badTrade')).toEqual([])
-    expect(['knightForBishop', 'rookTrade', 'missedTrade', 'badLever'].map((s) => topicOf(s as Skill))).toEqual(['badTrade', 'badTrade', 'badTrade', 'badLever'])
+    expect(['knightForBishop', 'rookTrade', 'missedTrade', 'midPawnTrade', 'badLever'].map((s) => topicOf(s as Skill))).toEqual(['badTrade', 'badTrade', 'badTrade', 'badTrade', 'badLever'])
   })
 })
 

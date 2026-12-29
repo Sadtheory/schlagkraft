@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Example, SkillResult, Trend, Verdict } from '../analysis/profile'
-  import { CAPTURES, KINDS, OPENING_AREAS, parentOf, PLANS, SIDES, SITUATIONS, THEMES, type Skill } from '../analysis/skills'
+  import { CAPTURES, KINDS, OPENING_AREAS, parentOf, PLANS, SIDES, SITUATIONS, THEMES, TRADE_CHOICES, type Skill } from '../analysis/skills'
   import { positionsOf } from '../analysis/positions'
   import { ENDGAMES, TRADES } from '../analysis/subareas'
   import { weighGames } from '../model/weights'
@@ -36,27 +36,27 @@
     defence: () => t('Fehler, während mindestens zwei gegnerische Figuren auf Felder an deinem König zielen.', 'Mistakes while at least two enemy pieces aim at squares around your king.'),
     quiet: () => t('Fehler, während kein König von mehreren Figuren bedrängt wird und noch viele Figuren da sind.', 'Mistakes while no king is under pressure from several pieces and many pieces are left.'),
     transition: () => t('Fehler ohne Damen oder mit höchstens acht Figuren, kurz vor dem Endspiel und ohne Königsangriff.', 'Mistakes without queens or with at most eight pieces, close to the endgame and without an attack.'),
-    tacticalMistake: () => t('Es gab ein Taktikmotiv, oder die starke Antwort oder der bessere Zug war ein Schlagen oder ein Schach.', 'There was a tactical motif, or the strong answer or the better move was a capture or a check.'),
+    tacticalMistake: () => t('Es gab ein Taktikmotiv, oder die starke Antwort oder der bessere Zug war ein Schlagen oder ein Schach. Gleichwertige Tausche gewinnen kein Material und zählen deshalb zum Abtausch.', 'There was a tactical motif, or the strong answer or the better move was a capture or a check. Even trades win no material, so they count as trades.'),
     midMate: () => t('Du hast ein Matt in höchstens drei Zügen verpasst oder zugelassen.', 'You missed or allowed a mate in at most three moves.'),
     midMaterial: () => t('Du hast etwas eingestellt oder nicht genommen, das mindestens zwei Bauern wert war.', 'You hung or did not take something worth at least two pawns.'),
     midFork: () => t('Ein Zug konnte zwei Ziele zugleich angreifen. Du hast ihn verpasst oder zugelassen.', 'A move could attack two targets at once. You missed or allowed it.'),
     midPin: () => t('Eine Figur stand vor oder hinter einer wertvolleren auf derselben Linie und konnte angegriffen werden.', 'A piece stood in front of or behind a more valuable one on the same line and could be attacked.'),
     midDiscovered: () => t('Eine Figur konnte wegziehen und damit den Angriff einer anderen freilegen.', 'A piece could move away and open the attack of another one.'),
-    midRecapture: () => t('Du hast geschlagen, der Gegner schlug zurück, und danach standest du schlechter. Der Tausch gleichwertiger Figuren zählt extra.', 'You captured, the opponent took back and you were worse off. Trades of equal pieces are counted separately.'),
+    midRecapture: () => t('Du hast geschlagen, der Gegner schlug zurück, und danach standest du schlechter. Gleichwertige Tausche zählen extra.', 'You captured, the opponent took back and you were worse off. Even trades are counted separately.'),
     midCheck: () => t('Der starke Zug war ein Schach, ohne dass ein anderes Motiv passt. Meist beginnt damit eine längere Kombination.', 'The strong move was a check and no other motif fits. Mostly it starts a longer combination.'),
     midCapture: () => t('Der starke Zug war ein Schlagen, ohne dass ein anderes Motiv passt.', 'The strong move was a capture and no other motif fits.'),
     midPawnLost: () => t('Dein Zug erlaubte dem Gegner, einen Bauern zu gewinnen.', 'Your move allowed the opponent to win a pawn.'),
     midPawnMissed: () => t('Du konntest einen Bauern gewinnen und hast es nicht getan.', 'You could win a pawn and did not.'),
     midTradeAllowed: () => t('Dein Zug erlaubte dem Gegner einen gleichwertigen Tausch von Figuren, der ihm nützte.', 'Your move allowed the opponent an even trade of pieces that was good for them.'),
     midTradeMissed: () => t('Ein gleichwertiger Tausch von Figuren war für dich gut, du hast ihn nicht gespielt.', 'An even trade of pieces was good for you and you did not play it.'),
-    midPawnTrade: () => t('Der starke Zug tauschte Bauern. Oft öffnet das Linien. Du hast ihn verpasst oder zugelassen.', 'The strong move traded pawns. Often this opens lines. You missed or allowed it.'),
+    midPawnTrade: () => t('Du hast Bauern falsch getauscht oder einen guten Bauerntausch verpasst oder zugelassen. Oft geht es dabei um offene Linien.', 'You traded pawns wrongly, or missed or allowed a good pawn trade. Often this is about open lines.'),
     midDefender: () => t('Ein Schlagen beseitigte einen Verteidiger oder lenkte ihn ab, danach fiel eine andere Figur. Du hast es verpasst oder zugelassen.', 'A capture removed a defender or drew it away, then another piece fell. You missed or allowed it.'),
     midSacrifice: () => t('Der starke Zug gab zuerst Material her, für einen Angriff oder eine längere Kombination. Du hast ihn verpasst oder zugelassen.', 'The strong move first gave material, for an attack or a longer combination. You missed or allowed it.'),
     midCounter: () => t('Du hast etwas geschlagen, und der Gegner schlug an anderer Stelle stärker zurück.', 'You captured something and the opponent took more elsewhere.'),
     midMissed: () => t('Du selbst hattest einen starken Schlagzug oder ein starkes Schach und hast es nicht gespielt.', 'You had a strong capture or check yourself and did not play it.'),
     midAllowed: () => t('Dein Zug erlaubte dem Gegner einen starken Schlagzug oder ein starkes Schach.', 'Your move allowed a strong capture or check by the opponent.'),
     positionalMistake: () => t('Fehler ohne Taktik, ohne Abtausch und ohne Bauernzug.', 'Mistakes without tactics, trades or pawn moves.'),
-    badTrade: () => t('Du hast gleichwertige Figuren getauscht, und das war falsch.', 'You traded pieces of equal value and that was wrong.'),
+    badTrade: () => t('Du hast gleichwertige Figuren oder Bauern falsch getauscht, einen guten Tausch verpasst oder dem Gegner einen erlaubt.', 'You wrongly traded pieces or pawns of equal value, missed a good trade or allowed one to the opponent.'),
     bishopForKnight: () => t('Du hast einen Läufer gegen einen Springer getauscht. Verglichen wird, welcher Anteil dieser Tauschzüge falsch war. Dass du oft so tauschst, zählt nicht als Fehler.', 'You traded a bishop for a knight. The share of these trades that was wrong is compared. Trading like this often does not count as a mistake.'),
     knightForBishop: () => t('Du hast einen Springer gegen einen Läufer getauscht. Verglichen wird, welcher Anteil dieser Tauschzüge falsch war. Dass du oft so tauschst, zählt nicht als Fehler.', 'You traded a knight for a bishop. The share of these trades that was wrong is compared. Trading like this often does not count as a mistake.'),
     minorTrade: () => t('Du hast Läufer gegen Läufer oder Springer gegen Springer getauscht. Verglichen wird, welcher Anteil dieser Tauschzüge falsch war. Dass du oft so tauschst, zählt nicht als Fehler.', 'You traded bishop for bishop or knight for knight. The share of these trades that was wrong is compared. Trading like this often does not count as a mistake.'),
@@ -160,7 +160,10 @@
       { title: () => t('Wer hatte die Chance?', 'Who had the chance?'), skills: SIDES },
     ],
     midCapture: [{ title: () => t('Andere Schlagzüge genauer', 'Other captures in detail'), skills: CAPTURES }],
-    badTrade: [{ title: () => t('Abtausch nach Tauschart', 'Trades by kind'), skills: TRADES }],
+    badTrade: [
+      { title: () => t('Falsch getauschte Figuren nach Art', 'Wrongly traded pieces by kind'), skills: TRADES },
+      { title: () => t('Andere Fehler beim Abtausch', 'Other trading mistakes'), skills: TRADE_CHOICES },
+    ],
     endgame: [{ title: () => t('Endspiele nach Material', 'Endgames by material'), skills: ENDGAMES }],
   }
   const partsOf = (skill: Skill) => (PARTS[skill] ?? []).map((p) => ({ title: p.title(), skills: inOrder((result?.skills ?? []).filter((m) => p.skills.includes(m.skill))) }))

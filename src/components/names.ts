@@ -28,7 +28,7 @@ export const SKILL_NAMES: Record<Skill, () => string> = {
   transition: () => t('Übergang ins Endspiel', 'Transition to the endgame'),
   tacticalMistake: () => t('Taktische Fehler', 'Tactical mistakes'),
   positionalMistake: () => t('Positionsfehler', 'Positional mistakes'),
-  badTrade: () => t('Falscher Abtausch', 'Bad trades'),
+  badTrade: () => t('Fehler beim Abtausch', 'Trading mistakes'),
   badPawnMove: () => t('Falsche Bauernzüge', 'Bad pawn moves'),
   midMate: () => t('Matt', 'Mate'),
   midMaterial: () => t('Material', 'Material'),
@@ -42,7 +42,7 @@ export const SKILL_NAMES: Record<Skill, () => string> = {
   midPawnMissed: () => t('Bauer nicht genommen', 'Pawn not taken'),
   midTradeAllowed: () => t('Guten Tausch zugelassen', 'Good trade allowed'),
   midTradeMissed: () => t('Guten Tausch verpasst', 'Good trade missed'),
-  midPawnTrade: () => t('Bauerntausch', 'Pawn trade'),
+  midPawnTrade: () => t('Fehler beim Bauerntausch', 'Pawn trade mistakes'),
   midDefender: () => t('Verteidiger beseitigt', 'Defender removed'),
   midSacrifice: () => t('Opfer', 'Sacrifice'),
   midCounter: () => t('Gegenschlag', 'Counterstrike'),
@@ -141,7 +141,7 @@ export function mistakeName(skill: Skill): string {
     const theme = SKILL_NAMES[skill]()
     return t(`Taktische Fehler im Mittelspiel (${theme})`, `Tactical mistakes in the middlegame (${theme})`)
   }
-  if ((TRADES as readonly Skill[]).includes(skill)) return `${SKILL_NAMES.badTrade()} (${SKILL_NAMES[skill]().replace(/ getauscht| traded/, '')})`
+  if ((TRADES as readonly Skill[]).includes(skill)) return `${t('Falscher Abtausch', 'Bad trades')} (${SKILL_NAMES[skill]().replace(/ getauscht| traded/, '')})`
   // The only skill where more is better
   return skill === 'savedGame' ? t('Verlorene Partien selten gerettet', 'Lost games rarely saved') : SKILL_NAMES[skill]()
 }

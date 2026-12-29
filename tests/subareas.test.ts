@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { loadOpenings } from '../src/analysis/openings'
-import { areaOf, CAPTURES, KINDS, observe, OPENING_AREAS, parentOf, PLANS, SIDES, SITUATIONS, THEMES } from '../src/analysis/skills'
+import { areaOf, CAPTURES, KINDS, observe, OPENING_AREAS, parentOf, PLANS, SIDES, SITUATIONS, THEMES, TRADE_CHOICES } from '../src/analysis/skills'
 import { ideaOf, opensKing, weakensPawns } from '../src/analysis/plans'
 import { boardOf, endgameOf, ENDGAMES, kingAttackers, kingInCentre, neglectsDevelopment, pawnMove, situationOf, tradeOf, TRADES } from '../src/analysis/subareas'
 import { tacticsOf } from '../src/analysis/tactics'
@@ -182,8 +182,17 @@ describe('counting', () => {
     expect([right.bishopForKnight.exposure, right.bishopForKnight.events.length]).toEqual([1, 0])
   })
 
+  it('counts a missed or allowed even trade as a trade and not as tactics', async () => {
+    const book = await loadOpenings()
+    // Nd5 lets Black trade the bishop for the knight
+    const allowed = observe({ ...game({ 24: { cp: -300 }, 25: { cp: -300 } }), moves: [...OPEN.slice(0, 24), 'Nd5', 'Bxd5', 'exd5'], evals: [...OPEN.slice(0, 24).map(() => ({ cp: 0 })), { cp: -300 }, { cp: -300 }, { cp: -300 }] }, book)
+    expect([allowed.badTrade, allowed.midTradeAllowed, allowed.tacticalMistake, allowed.midAllowed].map((o) => o.events.length)).toEqual([1, 1, 0, 0])
+    // Not a wrong trade that was played
+    expect(allowed.bishopForKnight.events).toHaveLength(0)
+  })
+
   it('knows the phase of every area', () => {
-    for (const s of [...OPENING_AREAS, ...SITUATIONS, ...KINDS, ...PLANS, ...TRADES, ...THEMES, ...CAPTURES, ...SIDES, ...ENDGAMES]) {
+    for (const s of [...OPENING_AREAS, ...SITUATIONS, ...KINDS, ...PLANS, ...TRADES, ...THEMES, ...CAPTURES, ...SIDES, ...TRADE_CHOICES, ...ENDGAMES]) {
       expect(areaOf(s)).toBe('phases')
       expect(parentOf(s)).not.toBeNull()
     }

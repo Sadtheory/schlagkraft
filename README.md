@@ -104,9 +104,10 @@ The phases are split further (`src/analysis/subareas.ts`). Within the situations
 | Opening: theory, right after it | Mistakes in positions of the opening list, or in the five own moves after it |
 | Middlegame: attack, defence | At least two pieces aim at squares around a king. Attack also needs more than the opponent has |
 | Middlegame: transition, no attack | Without an attack: no queens or at most eight pieces, or everything else |
-| Middlegame: kind of mistake | Tactical, positional, bad trade, bad pawn move |
+| Middlegame: kind of mistake | Tactical, positional, trade, bad pawn move. An even trade wins no material, so it is no tactical mistake, whether it was played, missed or allowed |
 | Middlegame: tactical mistakes by motif | What the strong move does: mate, material, fork, pin or skewer, discovered attack, taking back after a wrong capture, another check, another capture. Also split by who had the chance |
-| Middlegame: other captures in detail | A pawn hung or not taken, a good even trade allowed or missed, a pawn trade, a removed or overloaded defender, a sacrifice, a counterstrike elsewhere |
+| Middlegame: other captures in detail | A pawn hung or not taken, a removed or overloaded defender, a sacrifice, a counterstrike elsewhere |
+| Middlegame: other trading mistakes | A good even trade of pieces allowed or missed, a pawn trade that was wrong, missed or allowed |
 | Middlegame: bad trades by kind | Bishop for knight, knight for bishop, same minor pieces, rooks, queens. Measured by the trades of that kind which the opponent took back, so looking for them is no mistake |
 | Middlegame: missed plan | No tactical motif, and the better move was a lever, another pawn move, a rook on an open file, an outpost, an even trade or another quiet piece move |
 | Middlegame: wrong lever, weakened pawns or king | The mistake was a lever, made isolated or doubled pawns, or moved a pawn in front of the king |
@@ -138,7 +139,7 @@ node scripts/reference.mjs games.ndjson
 
 Known limits of the comparison: Ratings from elsewhere are moved to the Lichess scale. For Chess.com the offset comes from the player's own ratings on both sites, with the same time control in the same half year, and is pulled towards the rough average of +200 (`ownOffsets`). Over the board it is always +300 on the scale before the raises (see below): that rating already contains nerves or more care, so the comparison is with players who are as strong there. The reference games are those that somebody had analysed, not a random sample.
 
-Over-the-board games have rates of their own (`BOARD`), from 14,517 sides of 3,875 players with Elo 1400 to 2300 in the [broadcasts of Lichess](https://database.lichess.org/#broadcasts) of November 2026 (CC BY-SA 4.0), at least 45 minutes per player. They make about half as many mistakes as players of the same strength in classical games online. Before that, over-the-board games were compared with the online ones, and 585 players with at least five games got 492 strengths and 1 weakness. With the own rates, taken from other players, it is 3 and 6, and the error of the prediction falls by half. To compute them again from the unpacked file:
+Over-the-board games have rates of their own (`BOARD`), from 14,517 sides of 3,875 players with Elo 1400 to 2300 in the [broadcasts of Lichess](https://database.lichess.org/#broadcasts) of November 2026 (CC BY-SA 4.0), at least 45 minutes per player. They make about half as many mistakes as players of the same strength in classical games online. Before that, over-the-board games were compared with the online ones, and 585 players with at least five games got 488 strengths and 1 weakness. With the own rates, taken from other players, it is 3 and 6, and the error of the prediction falls by half. To compute them again from the unpacked file:
 
 ```
 node scripts/board.mjs broadcasts.pgn
@@ -159,11 +160,11 @@ A part of every measured difference is chance and does not come back. So the wor
 | Prediction | Error |
 |---|---|
 | Like everybody of this rating | 100% |
-| The difference as measured | 137% |
-| Pulled towards 1, the same spread for all skills | 88% |
+| The difference as measured | 138% |
+| Pulled towards 1, the same spread for all skills | 87% |
 | Pulled towards 1, spread by skill (used) | 83% |
 
-Of the weaknesses found in the older half (92) 84% were on the same side in the newer half, of the strengths (71) 94%, of the strengths that name a type of player (42) 93%. Games dealt out at random still give 13 weaknesses and 8 strengths, so about one weakness in seven and one strength in nine is chance. Stricter limits did not help: they lost more real weaknesses than false ones. The limit for strengths is a compromise: with 2.5 standard errors 44 were found and 3 by chance, with 2 it was 101 and 16, and only 85% of the types held. Not tested: games over the board, and players outside these ratings. A small part of the games is also in the reference.
+Of the weaknesses found in the older half (96) 83% were on the same side in the newer half, of the strengths (70) 96%, of the strengths that name a type of player (45) 91%. Games dealt out at random still give 13 weaknesses and 8 strengths, so about one weakness in seven and one strength in nine is chance. Stricter limits did not help: they lost more real weaknesses than false ones. The limit for strengths is a compromise: with 2.5 standard errors 44 were found and 3 by chance, with 2 it was 101 and 16, and only 85% of the types held. Not tested: games over the board, and players outside these ratings. A small part of the games is also in the reference.
 
 ### What is shown at once
 

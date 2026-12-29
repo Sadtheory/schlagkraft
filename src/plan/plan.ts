@@ -2,7 +2,7 @@
 
 import type { OpeningResult } from '../analysis/openings'
 import type { Profile, SkillResult } from '../analysis/profile'
-import { OPENING_AREAS, parentOf, PLANS, type Skill } from '../analysis/skills'
+import { OPENING_AREAS, parentOf, PLANS, TRADE_CHOICES, type Skill } from '../analysis/skills'
 import { ENDGAMES, TRADES } from '../analysis/subareas'
 import { leversOf } from './level'
 import { readingOf, type OwnBook } from './reading'
@@ -114,9 +114,6 @@ function themeOf(skill: Skill, rating: number): Theme | null {
     case 'midRecapture':
     case 'midCheck':
     case 'midCapture':
-    case 'midTradeAllowed':
-    case 'midTradeMissed':
-    case 'midPawnTrade':
     case 'midMissed':
     case 'midAllowed':
     case 'tacticalMistake':
@@ -153,7 +150,7 @@ export function focusesOf(skills: SkillResult[], rating: number): Focus[] {
 /** Own books that are read in the time for strategy */
 const STRATEGY_TOPICS: Topic[] = ['strategy', 'trades', 'practice']
 
-const HABITS: Skill[] = ['timeTrouble', 'hasty', 'wastedWin', 'middlegame', 'quiet', 'transition', 'positionalMistake', 'badTrade', ...TRADES, 'badPawnMove', ...PLANS, ...OPENING_AREAS]
+const HABITS: Skill[] = ['timeTrouble', 'hasty', 'wastedWin', 'middlegame', 'quiet', 'transition', 'positionalMistake', 'badTrade', ...TRADE_CHOICES, ...TRADES, 'badPawnMove', ...PLANS, ...OPENING_AREAS]
 /** More habits at once are not realistic */
 const MAX_HABITS = 3
 /** Weaknesses practised with own mistakes in one week */
@@ -201,7 +198,8 @@ export function buildPlan(hours: number, dayCount: number, profile: Profile | nu
   const weaknesses = skills.filter((s) => s.verdict === 'weakness').sort((a, b) => badness(b) - badness(a)).map((s) => s.skill)
   // A weak area says more than the phase it belongs to
   const precise = weaknesses.filter((s) => !weaknesses.some((other) => isPartOf(other, s)))
-  const habits = precise.filter((s) => HABITS.includes(s))
+  // Two skills count missed trades by different rules, one habit is enough for both
+  const habits = precise.filter((s) => HABITS.includes(s) && !(s === 'missedTrade' && precise.includes('midTradeMissed')))
   const openings = (profile?.openings ?? []).filter((o) => o.verdict === 'weakness').sort((a, b) => a.difference - b.difference)
   const endgames = precise.filter((s) => s === 'endgame' || (ENDGAMES as readonly Skill[]).includes(s))
 

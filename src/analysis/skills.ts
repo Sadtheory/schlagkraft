@@ -13,10 +13,12 @@ export const OPENING_AREAS = ['development', 'kingInCentre', 'centrePawns', 'fla
 export const SITUATIONS = ['attack', 'defence', 'quiet', 'transition'] as const
 export const KINDS = ['tacticalMistake', 'positionalMistake', 'badTrade', 'badPawnMove'] as const
 export const THEMES = ['midMate', 'midMaterial', 'midFork', 'midPin', 'midDiscovered', 'midRecapture', 'midCheck', 'midCapture'] as const
-export const CAPTURES = ['midPawnLost', 'midPawnMissed', 'midTradeAllowed', 'midTradeMissed', 'midPawnTrade', 'midDefender', 'midSacrifice', 'midCounter'] as const
+export const CAPTURES = ['midPawnLost', 'midPawnMissed', 'midDefender', 'midSacrifice', 'midCounter'] as const
+/** Mistakes with trades besides a wrong trade of pieces, which is split into `TRADES` */
+export const TRADE_CHOICES = ['midTradeAllowed', 'midTradeMissed', 'midPawnTrade'] as const
 export const SIDES = ['midMissed', 'midAllowed'] as const
 export const PLANS = ['missedPlan', 'missedLever', 'badLever', 'missedPawnPush', 'missedFile', 'missedOutpost', 'missedTrade', 'weakenedPawns', 'weakenedKing'] as const
-export const PHASES = ['opening', ...OPENING_AREAS, 'middlegame', ...SITUATIONS, ...KINDS, ...THEMES, ...CAPTURES, ...SIDES, ...TRADES, ...PLANS, 'endgame', ...ENDGAMES] as const
+export const PHASES = ['opening', ...OPENING_AREAS, 'middlegame', ...SITUATIONS, ...KINDS, ...THEMES, ...CAPTURES, ...SIDES, ...TRADE_CHOICES, ...TRADES, ...PLANS, 'endgame', ...ENDGAMES] as const
 export const TIMES = ['timeTrouble', 'hasty', 'wastedWin', 'savedGame'] as const
 export const SKILLS = [...MOTIFS, ...PHASES, ...TIMES] as const
 export type Skill = (typeof SKILLS)[number]
@@ -30,7 +32,7 @@ export function areaOf(skill: Skill): Area {
 /** The phase or area that a smaller one belongs to, null for everything else */
 export function parentOf(skill: Skill): 'opening' | 'middlegame' | 'tacticalMistake' | 'midCapture' | 'badTrade' | 'endgame' | null {
   const within = (list: readonly string[]) => list.includes(skill)
-  return within(OPENING_AREAS) ? 'opening' : within(SITUATIONS) || within(KINDS) || within(PLANS) ? 'middlegame' : within(THEMES) || within(SIDES) ? 'tacticalMistake' : within(CAPTURES) ? 'midCapture' : within(TRADES) ? 'badTrade' : within(ENDGAMES) ? 'endgame' : null
+  return within(OPENING_AREAS) ? 'opening' : within(SITUATIONS) || within(KINDS) || within(PLANS) ? 'middlegame' : within(THEMES) || within(SIDES) ? 'tacticalMistake' : within(CAPTURES) ? 'midCapture' : within(TRADES) || within(TRADE_CHOICES) ? 'badTrade' : within(ENDGAMES) ? 'endgame' : null
 }
 
 /** For most skills fewer cases are better. Saving a lost game is the exception. */
@@ -53,13 +55,12 @@ const hastySeconds = (base: number) => Math.max(1, Math.min(10, base / 100))
 /** The first own moves after the opening list ends */
 const AFTER_BOOK_MOVES = 5
 const KIND_SKILLS: Record<MistakeKind, (typeof KINDS)[number]> = { tactical: 'tacticalMistake', trade: 'badTrade', pawn: 'badPawnMove', positional: 'positionalMistake' }
+type EvenTrade = 'pieceTrade' | 'pawnTrade'
 const THEME_SKILLS: Record<Exclude<Theme, CaptureTheme>, (typeof THEMES)[number]> = { mate: 'midMate', material: 'midMaterial', fork: 'midFork', pin: 'midPin', discovered: 'midDiscovered', recapture: 'midRecapture', check: 'midCheck' }
 type CaptureSkill = (typeof CAPTURES)[number]
-/** The two frequent themes are split by who had the chance */
-const CAPTURE_SKILLS: Record<CaptureTheme, Record<'missed' | 'allowed', CaptureSkill>> = {
+/** The frequent theme is split by who had the chance */
+const CAPTURE_SKILLS: Record<Exclude<CaptureTheme, EvenTrade>, Record<'missed' | 'allowed', CaptureSkill>> = {
   pawnWin: { missed: 'midPawnMissed', allowed: 'midPawnLost' },
-  pieceTrade: { missed: 'midTradeMissed', allowed: 'midTradeAllowed' },
-  pawnTrade: { missed: 'midPawnTrade', allowed: 'midPawnTrade' },
   defender: { missed: 'midDefender', allowed: 'midDefender' },
   sacrifice: { missed: 'midSacrifice', allowed: 'midSacrifice' },
   counter: { missed: 'midCounter', allowed: 'midCounter' },
@@ -68,7 +69,14 @@ const CAPTURE_SKILLS: Record<CaptureTheme, Record<'missed' | 'allowed', CaptureS
 /** The kind of capture behind a mistake, null if it is another motif */
 function captureOf(mistake: TacticalError | undefined): CaptureSkill | null {
   if (!mistake?.theme || !mistake.side || !(mistake.theme in CAPTURE_SKILLS)) return null
-  return CAPTURE_SKILLS[mistake.theme as CaptureTheme][mistake.side]
+  return CAPTURE_SKILLS[mistake.theme as keyof typeof CAPTURE_SKILLS][mistake.side]
+}
+
+/** What went wrong with a trade, null for a wrong trade of pieces and for everything else */
+function tradeChoiceOf(mistake: TacticalError | undefined): (typeof TRADE_CHOICES)[number] | null {
+  if (mistake?.theme === 'pawnTrade') return 'midPawnTrade'
+  if (mistake?.theme !== 'pieceTrade') return null
+  return mistake.side === 'missed' ? 'midTradeMissed' : 'midTradeAllowed'
 }
 /** What was missed, by the idea of the better move */
 const MISSED: Record<Idea, (typeof PLANS)[number]> = { regroup: 'missedPlan', lever: 'missedLever', pawnPush: 'missedPawnPush', openFile: 'missedFile', outpost: 'missedOutpost', trade: 'missedTrade' }
@@ -122,10 +130,13 @@ export function observe(game: Game, book: OpeningBook | null = null): Record<Ski
       const capture = captureOf(mistake)
       count('midCapture', capture !== null)
       for (const skill of CAPTURES) count(skill, capture === skill)
-      count('midMissed', mistake?.side === 'missed')
-      count('midAllowed', mistake?.side === 'allowed')
+      const tactical = mistake?.kind === 'tactical'
+      count('midMissed', tactical && mistake.side === 'missed')
+      count('midAllowed', tactical && mistake.side === 'allowed')
+      const choice = tradeChoiceOf(mistake)
+      for (const skill of TRADE_CHOICES) count(skill, choice === skill)
       // Measured by the trades of the same kind, because looking for them is no mistake
-      const badTrade = mistake?.kind === 'trade'
+      const badTrade = mistake?.kind === 'trade' && !mistake.theme
       const trade = tradeOf(fen, game.moves[move.ply], badTrade ? undefined : (game.moves[move.ply + 1] ?? ''))
       if (trade) count(trade, badTrade)
       // With a tactical motif the plan was not the problem

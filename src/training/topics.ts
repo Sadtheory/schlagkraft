@@ -4,8 +4,8 @@ import type { SkillResult } from '../analysis/profile'
 import { observationCache, parentOf, type Skill } from '../analysis/skills'
 import type { Puzzle } from './puzzles'
 
-/** Practised together. If every solution were "do not trade", there would be nothing to decide. */
-const TOGETHER: Partial<Record<Skill, Skill[]>> = { badTrade: ['badTrade', 'missedTrade', 'midTradeMissed'] }
+/** Practised together. The missed trades that count as another mistake belong here too. */
+const TOGETHER: Partial<Record<Skill, Skill[]>> = { badTrade: ['badTrade', 'missedTrade'] }
 
 /** The kinds of trades have few cases each and need the same decision */
 export function topicOf(skill: Skill): Skill {

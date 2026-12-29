@@ -37,7 +37,7 @@ test('names a weakness, shows its trend and links to examples', async ({ page })
   expect(await tactics.locator('.skills > li').count()).toBeLessThan(10)
   await expect(tactics.getByRole('heading', { name: 'Mittelspiel nach Lage' })).toHaveCount(0)
   for (const summary of await tactics.locator('.more > summary').all()) await summary.click()
-  for (const name of ['Teilgebiete der Eröffnungsphase', 'Mittelspiel nach Lage', 'Mittelspiel nach Art', 'Mittelspiel nach Plan', 'Taktik nach Motiv', 'Wer hatte die Chance?', 'Andere Schlagzüge genauer', 'Abtausch nach Tauschart', 'Endspiele nach Material']) {
+  for (const name of ['Teilgebiete der Eröffnungsphase', 'Mittelspiel nach Lage', 'Mittelspiel nach Art', 'Mittelspiel nach Plan', 'Taktik nach Motiv', 'Wer hatte die Chance?', 'Andere Schlagzüge genauer', 'Andere Fehler beim Abtausch', 'Falsch getauschte Figuren nach Art', 'Endspiele nach Material']) {
     await expect(tactics.getByRole('heading', { name })).toBeVisible()
   }
 

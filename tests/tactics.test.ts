@@ -68,8 +68,8 @@ describe('themes', () => {
   const theme = (moves: string, bad: number, best: Record<number, string> = {}, white = true) => {
     const list = moves.split(' ')
     const g = game(moves, { evals: Object.fromEntries(list.map((_, i) => [i, { cp: i >= bad ? (white ? -400 : 400) : 0 }])), best })
-    const { theme, side } = tacticsOf({ ...g, color: white ? 'white' : 'black' }).errors[0]
-    return [theme, side]
+    const { theme, side, kind } = tacticsOf({ ...g, color: white ? 'white' : 'black' }).errors[0]
+    return kind === 'tactical' ? [theme, side] : [theme, side, kind]
   }
 
   it('sees a pin', () => {
@@ -84,18 +84,25 @@ describe('themes', () => {
 
   it('tells a wrong capture from other captures', () => {
     expect(theme('e4 e5 Nf3 Nc6 d4 exd4 Nxd4 d6 Nxc6 bxc6', 8)[0]).toBeUndefined()
-    expect(theme('e4 d5 exd5 Qxd5', 2)).toEqual(['recapture', 'allowed'])
+    // A knight for a protected pawn
+    expect(theme('e4 e5 Nf3 Nc6 Nxe5 Nxe5', 4)[2]).toBeUndefined()
     expect(theme('e4 d5 Nc3 d4 Nd5 e6 Nf4 Qg5 a3 Qxf4', 8)).toEqual(['material', 'allowed'])
   })
 
   it('sorts the other captures by what they do to the material', () => {
     // 3. Bc4 leaves the pawn on e4
     expect(theme('e4 e5 Nf3 Nf6 Bc4 Nxe4', 4)).toEqual(['pawnWin', 'allowed'])
-    // 4. Bxc6 trades bishop for knight, the pawn on e5 is not enough for a removed defender
-    expect(theme('e4 e5 Nf3 Nc6 Bb5 Be7 Bxc6', 5, {}, false)).toEqual(['pieceTrade', 'allowed'])
     // 5. Bxf6 takes the only defender of the bishop on d5
     expect(theme('d4 d6 Nc3 Nf6 Bg5 Be6 e3 Bd5 Bxf6', 7, {}, false)).toEqual(['defender', 'allowed'])
     // 4. Nxe5 gives a knight for a pawn
     expect(theme('e4 e5 Nf3 Nc6 Nc3 Be7 Nxe5', 5, {}, false)).toEqual(['sacrifice', 'allowed'])
+  })
+
+  it('does not call an even trade tactical, whoever starts it', () => {
+    // 4. Bxc6 trades bishop for knight, the pawn on e5 is not enough for a removed defender
+    expect(theme('e4 e5 Nf3 Nc6 Bb5 Be7 Bxc6', 5, {}, false)).toEqual(['pieceTrade', 'allowed', 'trade'])
+    // Pawns, traded by the player and by the opponent
+    expect(theme('e4 d5 exd5 Qxd5', 2)).toEqual(['pawnTrade', undefined, 'trade'])
+    expect(theme('e4 e6 d4 d5 Nc3 dxe4 Nxe4', 4)).toEqual(['pawnTrade', 'allowed', 'trade'])
   })
 })

@@ -116,6 +116,13 @@ describe('other weaknesses', () => {
     expect(focusesOf([skill('tacticalMistake', 1.4), skill('midCapture', 1.4), skill('midSacrifice', 1.8)], 1500).map((f) => f.theme)).toEqual(['sacrifice'])
   })
 
+  it('practises trades with own mistakes instead of tactics puzzles, and names missed trades once', () => {
+    expect(focusesOf([skill('midPawnTrade', 1.8), skill('midTradeMissed', 1.6)], 1500)).toEqual([])
+    const plan = buildPlan(5, 4, profile([skill('badTrade', 1.5), skill('midPawnTrade', 1.8), skill('midTradeMissed', 1.6), skill('missedTrade', 1.7)]))
+    expect(plan.habits).toEqual(['midPawnTrade', 'midTradeMissed'])
+    expect(plan.days.flat().some((s) => s.topic === 'badTrade')).toBe(true)
+  })
+
   it('gives advice for the kind of trade that fails', () => {
     expect(buildPlan(5, 4, profile([skill('badTrade', 1.8), skill('bishopForKnight', 1.6)])).habits).toEqual(['bishopForKnight'])
   })
