@@ -60,6 +60,19 @@ function isGame(g: unknown): g is Game {
   )
 }
 
+/** Only known fields, whatever else the file has */
+function cleanGame(g: Game): Game {
+  const { id, source, playedAt, color, opponent, score, speed, myRating, opponentRating, opening, moves, clocks, control, evals, best, depth, url } = g
+  return {
+    id, source, playedAt, color, opponent, score, speed, myRating, opponentRating, opening, moves, clocks, depth,
+    control: control && { base: control.base, increment: control.increment },
+    evals: evals?.map((e) => e && ('mate' in e ? { mate: e.mate } : { cp: e.cp })),
+    best,
+    // A link to another site is not worth losing the game
+    url: isGameLink(url) ? url : undefined,
+  }
+}
+
 function isProgress(p: unknown): p is Progress {
   return isObject(p) && isText(p.id) && isNumber(p.due) && Number.isInteger(p.box) && (p.box as number) >= 0 && (p.box as number) < INTERVALS.length && optional(p.dropped, (v) => typeof v === 'boolean')
 }
@@ -90,9 +103,8 @@ export function readBackup(text: string): Backup | null {
   if (!isObject(file) || file.app !== APP || file.version !== VERSION || !Array.isArray(file.games) || !Array.isArray(file.progress)) return null
   const settings = isObject(file.settings) ? file.settings : {}
   return {
-    // A link to another site is not worth losing the game
-    games: file.games.filter(isGame).map((g) => (g.url === undefined || isGameLink(g.url) ? g : { ...g, url: undefined })),
-    progress: file.progress.filter(isProgress),
+    games: file.games.filter(isGame).map(cleanGame),
+    progress: file.progress.filter(isProgress).map(({ id, box, due, dropped }) => ({ id, box, due, dropped })),
     settings: Object.fromEntries(SETTINGS.filter((k) => settings[k] !== undefined && VALID[k](settings[k])).map((k) => [k, settings[k]])),
   }
 }

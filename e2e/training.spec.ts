@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { section } from './sections'
 
 /** White leaves the queen en prise on move 3, Black does the same in the second game */
 const WHITE = 'e4 e5 Qg4 Nf6 Nc3 a6 Qd1 Nc6 Nf3 d6 Be2 Be7'.split(' ')
@@ -14,6 +15,7 @@ async function open(page: Page) {
   const card = page.getByRole('form', { name: 'Lichess' })
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
+  await section(page, 'training')
   const training = page.getByRole('region', { name: 'Deine Fehler als Aufgaben' })
   await training.getByRole('button', { name: '1 Aufgabe starten' }).click()
   const board = training.getByRole('application')
@@ -82,6 +84,7 @@ test('the weekly plan starts a round about the most frequent mistake', async ({ 
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
 
+  await section(page, 'plan')
   const plan = page.getByRole('region', { name: 'Dein Wochenplan' })
   await expect(plan).toContainText('Dein häufigster Fehler im Mittelspiel ist „Antwort des Gegners übersehen“ (1 Fall)')
   await plan.getByRole('button', { name: 'Runde starten' }).first().click()

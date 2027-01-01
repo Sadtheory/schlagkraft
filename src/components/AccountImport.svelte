@@ -65,7 +65,7 @@
   <h3>{name}</h3>
   <label>
     {t('Benutzername', 'Username')}
-    <input bind:value={username} autocomplete="off" autocapitalize="off" spellcheck="false" required disabled={!!running} />
+    <input id="user-{site}" bind:value={username} autocomplete="off" autocapitalize="off" spellcheck="false" required disabled={!!running} />
   </label>
   <label>
     {t('Letzte Partien', 'Latest games')}

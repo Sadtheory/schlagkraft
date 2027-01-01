@@ -215,7 +215,7 @@
     <p class="note">{t('Partien am echten Brett zählen mindestens dreifach. Die Datei bleibt in deinem Browser.', 'Over-the-board games count at least three times. The file stays in your browser.')}</p>
     <label class="file button">
       {t('Dateien wählen', 'Choose files')}
-      <input type="file" accept={ACCEPT} multiple onchange={read} />
+      <input id="tournament-files" type="file" accept={ACCEPT} multiple onchange={read} />
     </label>
     <details>
       <summary>{t('Welche Dateien brauche ich bei ChessBase?', 'Which files do I need from ChessBase?')}</summary>

@@ -3,6 +3,7 @@
 import type { GameResults } from '../analysis/results'
 import type { Game } from '../model/game'
 import type { Progress } from '../training/puzzles'
+import { isReadOnly } from './stored'
 
 const GAMES = 'games'
 const RESULTS = 'results'
@@ -30,6 +31,7 @@ function open(): Promise<IDBDatabase> {
 }
 
 async function transact<T>(name: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
+  if (mode === 'readwrite' && isReadOnly()) return undefined as T
   const db = await open()
   try {
     return await new Promise<T>((resolve, reject) => {

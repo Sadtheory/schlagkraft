@@ -10,6 +10,7 @@
   import { doneMinutes, keyOf } from '../plan/week'
   import { week } from '../state/week.svelte'
   import { training } from '../state/training.svelte'
+  import { view } from '../state/view.svelte'
   import { countsOf } from '../training/puzzles'
   import { puzzlesAbout } from '../training/topics'
   import { readStored, writeStored } from '../state/stored'
@@ -126,12 +127,12 @@
   function showBooks(event: MouseEvent) {
     event.preventDefault()
     tab = 'books'
-    document.getElementById('plan')?.scrollIntoView({ block: 'start' })
+    view.go('plan')
   }
 
   function practise(topic: Skill) {
     void training.start(topics.get(topic)!.list, topic)
-    document.getElementById('training')?.scrollIntoView({ block: 'start' })
+    view.go('training')
   }
 
   function setHours(event: Event & { currentTarget: HTMLInputElement }) {

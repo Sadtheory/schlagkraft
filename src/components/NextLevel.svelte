@@ -12,6 +12,7 @@
   import { puzzlesAbout, topicOf } from '../training/topics'
   import { puzzles } from '../state/puzzles.svelte'
   import { training } from '../state/training.svelte'
+  import { view } from '../state/view.svelte'
   import { countsOf } from '../training/puzzles'
 
   const result = $derived(profile.current)
@@ -63,7 +64,7 @@
   )
   function practise({ skill, list }: (typeof steps)[number]) {
     void training.start(list, topicOf(skill))
-    document.getElementById('training')?.scrollIntoView({ block: 'start' })
+    view.go('training')
   }
 </script>
 

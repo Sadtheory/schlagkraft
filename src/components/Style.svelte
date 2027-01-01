@@ -6,6 +6,7 @@
   import { profile } from '../state/profile.svelte'
   import { puzzles } from '../state/puzzles.svelte'
   import { training } from '../state/training.svelte'
+  import { view } from '../state/view.svelte'
   import { countsOf } from '../training/puzzles'
   import { puzzlesAbout, topicOf } from '../training/topics'
   import { mistakeName } from './names'
@@ -151,7 +152,7 @@
   })
   function practise(choice: NonNullable<typeof weak>['choices'][number]) {
     void training.start(choice.list, weak!.topic, choice.opening)
-    document.getElementById('training')?.scrollIntoView({ block: 'start' })
+    view.go('training')
   }
 
   const own = $derived(style?.own ?? [])

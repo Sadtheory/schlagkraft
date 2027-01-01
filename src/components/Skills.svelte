@@ -111,8 +111,6 @@
   const PROVISIONAL = 0.1
   const ORDER: Verdict[] = ['weakness', 'strength', 'unclear', 'typical', 'unknown']
 
-  $effect(() => void profile.update(library.games, profile.ownRating))
-
   let view = $state<'all' | 'board' | 'online'>('all')
   const split = $derived(profile.split)
   const result = $derived(view === 'all' || !split ? profile.current : split[view])
@@ -296,7 +294,7 @@
   </td>
 {/snippet}
 
-{#if profile.busy || (result && (result.games || result.unrated))}
+{#if result && (result.games || result.unrated)}
   <section aria-labelledby="skills">
     <h2 id="skills">{t('Stärken und Schwächen', 'Strengths and weaknesses')}</h2>
     {#if profile.busy}<p class="note" role="status">{t('Deine Partien werden ausgewertet …', 'Evaluating your games …')}</p>{/if}
@@ -473,7 +471,7 @@
   th { text-align: left; color: var(--text-dim); font-weight: 500; }
   th, td { padding: 0.4rem 0.8rem 0.4rem 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-  li > details { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 1.1rem; }
+  li > details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.8rem 1.1rem; }
   summary { cursor: pointer; }
   li > details > summary { display: grid; grid-template-columns: 7.8rem 1fr 15rem; align-items: center; gap: 0.3rem 0.8rem; }
   @media (max-width: 640px) {

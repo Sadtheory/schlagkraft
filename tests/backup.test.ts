@@ -35,6 +35,12 @@ describe('backup', () => {
     expect(only.url).toBeUndefined()
   })
 
+  it('takes over known fields only', () => {
+    const backup = readBackup(written({ progress: [{ ...progress, extra: 1 }] }, { extra: '<b>', control: { base: 60, increment: 0, extra: 1 }, evals: [{ cp: 20, extra: 1 }, null, { mate: 3 }] }))!
+    expect(backup.games).toEqual([game])
+    expect(backup.progress).toEqual([progress])
+  })
+
   it('leaves out settings and progress that make no sense', () => {
     const backup = readBackup(written({ settings: { 'plan-days': 99, 'plan-hours': 2, other: 1 }, progress: [progress, { id: 'x', box: 77, due: 1 }] }))!
     expect(backup.settings).toEqual({ 'plan-hours': 2 })

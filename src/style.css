@@ -1,25 +1,83 @@
+/* The same looks as in the sister project Zugkraft. Text needs a contrast of at least 4.5:1 on all surfaces. */
 :root {
   color-scheme: dark;
-  --ground: #0d0f14;
-  --surface: #151922;
-  --surface-high: #1c212d;
-  --surface-hover: #242a38;
-  --border: #2a3040;
-  --text: #e7e9ef;
-  --text-dim: #a5acbd;
-  --accent: #7c9cff;
-  --good: #4ade80;
-  --bad: #f87171;
+  /* Petrol, the default */
+  --ground: #18242a;
+  --surface: #1f2e34;
+  --surface-high: #283a41;
+  --surface-hover: #31464e;
+  --border: #3d535b;
+  --border-light: #55707a;
+  --text: #e3ebea;
+  --text-dim: #b3c3c5;
+  --accent: #93cfc4;
+  --accent-light: #aee0d6;
+  --on-accent: #14252a;
+  --good: #86d6a0;
+  --bad: #f4a09a;
+  --chesscom: #c4a5ff;
+  --square-light: #c9d5d3;
+  --square-dark: #78929a;
+
+  --radius: 12px;
+  --radius-small: 8px;
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   /* 16px on small screens, 18 at 1920 and 20 at 2560. All widths are in rem and grow with it. */
   font-size: clamp(100%, 0.8rem + 0.28vw, 125%);
   line-height: 1.5;
   color: var(--text);
   background: var(--ground);
+  -webkit-font-smoothing: antialiased;
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; }
+:root[data-theme='night'] {
+  --ground: #0d0f14;
+  --surface: #151922;
+  --surface-high: #1c212d;
+  --surface-hover: #242a38;
+  --border: #2a3040;
+  --border-light: #3a4256;
+  --text: #e7e9ef;
+  --text-dim: #a5acbd;
+  --accent: #7c9cff;
+  --accent-light: #a5b8ff;
+  --on-accent: #0d0f14;
+  --good: #4ade80;
+  --bad: #f87171;
+  --square-light: #c3cbdc;
+  --square-dark: #6f7c9a;
+}
+
+/* Light, but without pure white */
+:root[data-theme='mist'] {
+  color-scheme: light;
+  --ground: #cdd8d6;
+  --surface: #dae3e1;
+  --surface-high: #e4ebe9;
+  --surface-hover: #c9d6d3;
+  --border: #abbdba;
+  --border-light: #869d9a;
+  --text: #1d2e2c;
+  --text-dim: #3b4e4c;
+  --accent: #24574f;
+  --accent-light: #2f6d63;
+  --on-accent: #eef4f2;
+  --good: #1c5636;
+  --bad: #96323a;
+  --chesscom: #6d4bb5;
+  --square-light: #e3eae7;
+  --square-dark: #8ba5a4;
+}
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-light) transparent; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%), var(--ground);
+}
+[hidden] { display: none !important; }
+/* Headings get the focus after a jump, without a frame around them */
+h2:focus, h3:focus { outline: none; }
 /* Room for the bar with the sections, which is on top on small screens */
 html { scroll-padding-top: 4rem; }
 @media (min-width: 1000px) { html { scroll-padding-top: 1.2rem; } }
@@ -32,21 +90,22 @@ button, .button, input, select {
   color: inherit;
   background: var(--surface-high);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   padding: 0.5rem 0.8rem;
+  transition: background 0.15s, border-color 0.15s;
 }
 button, .button, select { cursor: pointer; }
-button:hover:not(:disabled), .button:hover { background: var(--surface-hover); }
+button:hover:not(:disabled), .button:hover, select:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-light); }
 :disabled { opacity: 0.55; cursor: default; }
 :focus-visible, .button:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.primary { background: var(--accent); border-color: var(--accent); color: #0d0f14; font-weight: 600; }
-.primary:hover:not(:disabled) { background: #97b0ff; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.primary:hover:not(:disabled), .button.primary:hover { background: var(--accent-light); border-color: var(--accent-light); }
 .danger { border-color: var(--bad); color: var(--bad); }
 .link { background: none; border: none; padding: 0; color: var(--text-dim); font-size: 0.9rem; text-decoration: underline; }
 .link:hover:not(:disabled) { background: none; color: var(--text); }
 
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem; display: grid; gap: 0.8rem; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem; display: grid; gap: 0.8rem; min-width: 0; }
 .card label:not(.check, .button) { display: grid; gap: 0.25rem; font-size: 0.9rem; color: var(--text-dim); }
 .card label > input:not([type]), .card select { font-size: 1rem; color: var(--text); width: 100%; }
 .card p { margin: 0; }
@@ -59,5 +118,6 @@ fieldset { border: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; min-
 input[type='checkbox'], input[type='radio'] { width: 1.05rem; height: 1.05rem; flex: none; }
 legend { padding: 0; margin-bottom: 0.4rem; }
 .check { display: flex; align-items: center; gap: 0.5rem; overflow-wrap: anywhere; }
+a.button { text-decoration: none; }
 .file { display: block; text-align: center; }
 .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }

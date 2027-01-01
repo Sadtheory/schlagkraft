@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { section } from './sections'
 
 const DAY = 86_400_000
 const MOVES = 'e4 e5 Qg4 Nf6 Nc3 a6 Qd1 Nc6 Nf3 d6 Be2 Be7 O-O O-O a3 h6 h3 Be6 d3 Qd7'
@@ -22,6 +23,7 @@ test('names a weakness, shows its trend and links to examples', async ({ page })
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
 
+  await section(page, 'skills')
   const tactics = page.getByRole('region', { name: 'Stärken und Schwächen' })
   const row = tactics.locator('li > details').first()
   await expect(row).toContainText('Schwäche')
@@ -66,6 +68,7 @@ test('keeps the results of each game, but only as long as the rules are the same
   const card = page.getByRole('form', { name: 'Lichess' })
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
+  await section(page, 'skills')
   const amounts = page.getByRole('region', { name: 'Stärken und Schwächen' }).locator('.lists')
   await expect(amounts).toContainText('96')
 
@@ -105,6 +108,7 @@ test('shows what the player is good at, what to work on and how they play', asyn
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
 
+  await section(page, 'style')
   const style = page.getByRole('region', { name: 'Dein Spielertyp' })
   await expect(style.locator('.areas > li')).toHaveCount(7)
   await expect(style).toContainText('Daran solltest du arbeiten')
@@ -126,6 +130,7 @@ test('makes a weekly plan for the weakness and remembers the time', async ({ pag
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
 
+  await section(page, 'plan')
   const plan = page.getByRole('region', { name: 'Dein Wochenplan' })
   await expect(plan).toContainText('Figur eingestellt')
   await expect(plan.getByRole('link', { name: 'Hängende Figur' }).first()).toHaveAttribute('href', 'https://lichess.org/training/hangingPiece')
@@ -150,6 +155,7 @@ test('builds the own books into the weekly plan', async ({ page }) => {
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
 
+  await section(page, 'plan')
   const plan = page.getByRole('region', { name: 'Dein Wochenplan' })
   await plan.getByRole('button', { name: 'Meine Literatur' }).click()
   const form = plan.getByRole('form', { name: 'Buch hinzufügen' })
@@ -175,7 +181,9 @@ test('builds the own books into the weekly plan', async ({ page }) => {
   await expect(days).toContainText('Beginne mit Mein altes Endspielbuch')
   // The weakness keeps its puzzles
   await expect(days.getByRole('link', { name: 'Hängende Figur' }).first()).toBeVisible()
+  await section(page, 'books')
   await expect(page.getByRole('region', { name: 'Bücher und Kurse' })).toContainText('hast du')
+  await section(page, 'plan')
 
   await page.reload()
   await expect(days).toContainText('ab Seite 120')
@@ -194,6 +202,7 @@ test('ticks units, keeps the week and measures the practice', async ({ page }) =
   const card = page.getByRole('form', { name: 'Lichess' })
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
+  await section(page, 'plan')
   const plan = page.getByRole('region', { name: 'Dein Wochenplan' })
   await expect(plan.getByRole('link', { name: 'Hängende Figur' }).first()).toBeVisible()
   await plan.getByRole('checkbox', { name: 'Taktik an Tag 1 erledigt' }).check()
@@ -224,13 +233,16 @@ test('leaves out games before a date', async ({ page }) => {
   await card.getByRole('button', { name: 'Partien laden' }).click()
   const analysis = page.getByRole('region', { name: 'Analyse', exact: true })
   const skills = page.getByRole('region', { name: 'Stärken und Schwächen' })
+  await section(page, 'skills')
   await expect(skills).toContainText('aus 160 Partien')
+  await section(page, 'games')
   await analysis.getByLabel('Nur Partien ab einem Datum').check()
   const from = new Date(Date.now() - 100 * DAY)
   await analysis.getByLabel('Monat').selectOption(String(from.getMonth()))
   await analysis.getByLabel('Jahr').selectOption(String(from.getFullYear()))
   await expect(analysis).toContainText('80 ältere Partien zählen nirgends mit')
   await expect(analysis).toContainText('80 von 80 Partien analysiert')
+  await section(page, 'skills')
   await expect(skills).toContainText('aus 80 Partien')
   await page.reload()
   await expect(skills).toContainText('aus 80 Partien')
@@ -238,6 +250,7 @@ test('leaves out games before a date', async ({ page }) => {
   await expect(skills).toContainText('zählen nur 80 von 160 Partien')
   await skills.getByRole('button', { name: 'Alle Partien zählen' }).click()
   await expect(skills).toContainText('aus 160 Partien')
+  await section(page, 'games')
   await expect(analysis.getByLabel('Nur Partien ab einem Datum')).not.toBeChecked()
 })
 
@@ -283,10 +296,11 @@ test('shows over-the-board and online games side by side', async ({ page }) => {
   const card = page.getByRole('form', { name: 'Lichess' })
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
-  const section = page.getByRole('region', { name: 'Stärken und Schwächen' })
-  await expect(section).toContainText('aus 160 Partien')
+  await section(page, 'skills')
+  const skills = page.getByRole('region', { name: 'Stärken und Schwächen' })
+  await expect(skills).toContainText('aus 160 Partien')
   // Online games only
-  await expect(section.locator('.sides')).toHaveCount(0)
+  await expect(skills.locator('.sides')).toHaveCount(0)
 
   // The first 60 games become games over the board
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
@@ -305,50 +319,62 @@ test('shows over-the-board and online games side by side', async ({ page }) => {
     }
   }))
   await page.reload()
-  await expect(section.locator('.sides thead')).toContainText(/Am Brett\s*60 Partien\s*Online\s*100 Partien/)
-  await expect(section.locator('.sides tbody')).toContainText('Mittelspiel')
-  await section.getByRole('button', { name: 'Nur am Brett' }).click()
-  await expect(section).toContainText('aus 60 Partien')
-  await section.getByRole('button', { name: 'Nur online' }).click()
-  await expect(section).toContainText('aus 100 Partien')
-  await section.getByRole('button', { name: 'Alles zusammen' }).click()
-  await expect(section).toContainText('aus 160 Partien')
+  await expect(skills.locator('.sides thead')).toContainText(/Am Brett\s*60 Partien\s*Online\s*100 Partien/)
+  await expect(skills.locator('.sides tbody')).toContainText('Mittelspiel')
+  await skills.getByRole('button', { name: 'Nur am Brett' }).click()
+  await expect(skills).toContainText('aus 60 Partien')
+  await skills.getByRole('button', { name: 'Nur online' }).click()
+  await expect(skills).toContainText('aus 100 Partien')
+  await skills.getByRole('button', { name: 'Alles zusammen' }).click()
+  await expect(skills).toContainText('aus 160 Partien')
 
+  await section(page, 'style')
   const style = page.getByRole('region', { name: 'Dein Spielertyp' })
   await expect(style.getByRole('heading', { name: 'Deine derzeitigen Eröffnungen' })).toBeVisible()
   await expect(style.locator('tbody tr')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
 
-test('leads to each section from the list on the left', async ({ page, isMobile }) => {
-  await page.goto('/')
-  const nav = page.getByRole('navigation', { name: 'Abschnitte' })
-  await expect(nav.getByRole('link')).toHaveText(['Partien holen'])
+test('opens each section from the menu, by link and with the back button', async ({ page, isMobile }) => {
   await page.route('https://lichess.org/**', (route) => route.fulfill({ body: games.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Bereiche' })
+  await expect(page.getByRole('heading', { name: 'Partien holen' })).toBeVisible()
+  await expect(nav).toHaveCount(0)
   const card = page.getByRole('form', { name: 'Lichess' })
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
-  await expect(nav.getByRole('link', { name: 'Spielertyp' })).toBeVisible()
+  await expect(nav.getByRole('link')).toHaveCount(8)
+  // The message of the import can still be read, and the way on is offered
+  await expect(card.getByRole('status')).toContainText('160 neue Partien')
+  await page.getByRole('link', { name: 'Stärken und Schwächen ansehen' }).click()
+  await expect(page.getByRole('heading', { name: 'Stärken und Schwächen', exact: true })).toBeVisible()
+  await expect(card).toBeHidden()
 
-  const targets = await nav.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href')!.slice(1)))
-  expect(targets.length).toBeGreaterThanOrEqual(9)
-  for (const id of targets) await expect(page.locator(`[id="${id}"]`)).toHaveCount(1)
-
-  for (const name of ['Wochenplan', 'Spielertyp', 'Bücher und Kurse']) {
+  for (const [name, heading] of [['Wochenplan', 'Dein Wochenplan'], ['Spielertyp', 'Dein Spielertyp'], ['Eröffnungen', 'Deine derzeitigen Eröffnungen'], ['Nächstes Level', 'Dein nächstes Level'], ['Bücher und Kurse', 'Bücher und Kurse']]) {
     const link = nav.getByRole('link', { name })
     await link.click()
-    await expect(page.locator(`[id="${(await link.getAttribute('href'))!.slice(1)}"]`)).toBeInViewport()
-    await expect(link).toHaveAttribute('aria-current', 'location')
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeInViewport()
+    await expect(link).toHaveAttribute('aria-current', 'page')
     await expect(link).toBeInViewport()
   }
+  await expect(page.getByRole('region', { name: 'Dein Wochenplan' })).toBeHidden()
+  await page.goBack()
+  await expect(page.getByRole('region', { name: 'Dein nächstes Level' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Dein nächstes Level' })).toBeVisible()
+  await page.getByRole('link', { name: 'Alternativen und Sprachen' }).first().click()
+  await expect(page.getByRole('region', { name: 'Bücher und Kurse' })).toBeVisible()
+
   const box = (await nav.boundingBox())!
   if (isMobile) expect(box.height).toBeLessThan(80)
-  else expect(box.width).toBeLessThan(260)
-  // The folded import opens again
-  await page.reload()
-  await nav.getByRole('link', { name: 'Partien holen' }).click()
-  await expect(card).toBeVisible()
+  else expect(box.width).toBeLessThan(280)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+
+  // A later visit starts with the result
+  await page.goto('about:blank')
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Stärken und Schwächen' })).toBeVisible()
 })
 
 test('shows the next level without any weakness, and books for the rating that is typed in', async ({ page }) => {
@@ -360,21 +386,28 @@ test('shows the next level without any weakness, and books for the rating that i
   await card.getByLabel('Benutzername').fill('Tester')
   await card.getByRole('button', { name: 'Partien laden' }).click()
 
+  await section(page, 'level')
   const level = page.getByRole('region', { name: 'Dein nächstes Level' })
   await expect(level).toContainText('Von etwa 1550 auf 1650')
   await expect(level).toContainText('Größter Hebel')
   await expect(level).toContainText(/So übst du es: \S/)
 
+  await section(page, 'books')
   const books = page.getByRole('region', { name: 'Bücher und Kurse' })
   await expect(books).toContainText('grob geschätzt aus deinen Online-Wertungen')
   // The estimate is about 1550, too early for opening theory
+  await section(page, 'plan')
   const zugkraft = page.getByRole('region', { name: 'Dein Wochenplan' }).getByRole('link', { name: 'Zugkraft' })
   await expect(page.getByRole('region', { name: 'Dein Wochenplan' })).toContainText('Entwickle zuerst alle Leichtfiguren')
   await expect(zugkraft).toHaveCount(0)
+  await section(page, 'books')
   await books.getByLabel('Deine heutige DWZ oder Elo').fill('1778')
   await books.getByLabel('Deine heutige DWZ oder Elo').blur()
+  await section(page, 'level')
   await expect(level).toContainText('Von etwa 1800 auf 1900')
+  await section(page, 'plan')
   await expect(zugkraft.first()).toHaveAttribute('href', 'https://zugkraft-production.up.railway.app/')
+  await section(page, 'books')
   await expect(books).toContainText('1001 Chess Exercises for Club Players')
   await expect(books).toContainText('entspricht deine heutige dort etwa 1590')
   await expect(books).toContainText('Alternative auf Deutsch')

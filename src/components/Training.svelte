@@ -8,8 +8,6 @@
   import { linkTo, moveNumber, san } from './moves'
   import { KIND_NAMES, openingName, SKILL_NAMES, topicName } from './names'
 
-  void training.load()
-
   /** After a round about one topic the next one is about the same */
   const pool = $derived(training.topic ? puzzlesAbout(puzzles.all, training.topic, training.opening?.ids) : puzzles.all)
   const topic = $derived(training.topic && [topicName(training.topic), training.opening && openingName(training.opening)].filter(Boolean).join(', '))

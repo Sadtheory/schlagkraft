@@ -14,6 +14,16 @@ Finds strengths and weaknesses in your chess games and builds a weekly training 
 
 First target group: about 1000 to 2000 rating. Material in German and English. Openings are trained in [Zugkraft](https://zugkraft-production.up.railway.app/) ([code](https://github.com/Sadtheory/zugkraft)). It is only recommended from about 1720 on (1500 before the raises, `src/plan/theory.ts`), a rule of thumb. Below that the plan names the principles of the opening.
 
+## The page
+
+Each section has its own view, the address remembers it (`#plan`), so links and the back button work (`src/state/view.svelte.ts`). A section is built when it is first opened and stays from then on. The three colour themes are those of Zugkraft (`src/style.css`, `src/state/theme.svelte.ts`), the browser tests measure the contrast of every text in all of them.
+
+New visitors can open an example. Its player is made up: 240 games of 186 players from Lichess, rated 1450 to 1650, without names and links (`src/example/`, written by `scripts/example.mjs`). Nothing is stored in the example, leaving it reloads the page.
+
+The page can be installed and starts without the internet. `scripts/service-worker.ts` writes the service worker at build time with all files of the page, Stockfish is stored when it is first used. `node scripts/icons.mjs` draws the icons.
+
+The build has a content security policy (`vite.config.ts`): only own scripts run, and only Lichess and Chess.com can be reached. Headers cannot be set on GitHub Pages, so the page cannot forbid being shown inside other pages.
+
 ## Weighting
 
 Base weight, halved every six months (`src/model/weights.ts`):

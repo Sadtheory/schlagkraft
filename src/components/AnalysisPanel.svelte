@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
   import { depthOf, type Depth } from '../model/game'
   import { weighGames } from '../model/weights'
   import { analysis } from '../state/analysis.svelte'
   import { locale, plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
+  import { view } from '../state/view.svelte'
 
   const now = Date.now()
 
@@ -51,12 +51,6 @@
     const hours = Math.floor(minutes / 60)
     return `${plural(hours, 'Stunde', 'Stunden', 'hour', 'hours')} ${minutes % 60} min`
   }
-
-  // Games imported during the analysis join in
-  $effect(() => {
-    void library.games
-    untrack(() => analysis.refill())
-  })
 </script>
 
 <section aria-labelledby="analysis">
@@ -127,11 +121,20 @@
     {#if failed}
       <p class="note">{plural(failed, 'Partie ließ', 'Partien ließen', 'game', 'games')} {t('sich nicht analysieren.', 'could not be analysed.')}</p>
     {/if}
+    {#if view.has('skills')}
+      <div class="next">
+        <strong>{open.length ? t('Das erste Ergebnis ist da', 'The first result is ready') : t('Dein Ergebnis ist fertig', 'Your result is ready')}</strong>
+        <a class="button primary" href="#skills">{t('Stärken und Schwächen ansehen', 'See strengths and weaknesses')}</a>
+        <a class="button" href="#plan">{t('Zum Wochenplan', 'To the weekly plan')}</a>
+      </div>
+    {/if}
   </div>
 </section>
 
 <style>
   .row { align-items: center; }
+  .next { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+  .next strong { margin-right: auto; }
   .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.375rem), 1fr)); gap: 0.6rem; }
   .from { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
   .card .from select { width: auto; }

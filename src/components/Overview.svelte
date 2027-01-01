@@ -3,7 +3,7 @@
   import type { Game, Source } from '../model/game'
   import { weighGames } from '../model/weights'
   import { locale, plural, t } from '../state/i18n.svelte'
-  import { library } from '../state/library.svelte'
+  import { leaveExample, library } from '../state/library.svelte'
 
   const now = Date.now()
   let visible = $state(15)
@@ -43,6 +43,8 @@
   const mistakes = (g: Game) => (g.evals ? reviewGame(g).filter((m) => m.kind === 'mistake' || m.kind === 'blunder').length : null)
 
   async function remove(source: Source) {
+    // The example is not stored, so there is nothing to remove
+    if (library.example) return leaveExample()
     await library.remove(source)
     confirming = null
   }
@@ -132,7 +134,7 @@
   .bar { height: 8px; border-radius: 4px; background: var(--surface-high); overflow: hidden; margin: 0.35rem 0 0.2rem; }
   .bar span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
   .bar .otb { background: var(--good); }
-  .bar .chesscom { background: #c4a5ff; }
+  .bar .chesscom { background: var(--chesscom); }
   details { margin: 1.2rem 0; }
   summary { cursor: pointer; color: var(--accent); }
   .scroll { overflow-x: auto; margin-bottom: 0.8rem; }

@@ -161,15 +161,15 @@
 <style>
   svg { display: block; width: 100%; max-width: var(--board, 16.25rem); border-radius: 6px; }
   .playable { touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
-  .light { fill: #d9dee6; }
-  .dark { fill: #8a99ad; }
+  .light { fill: var(--square-light); }
+  .dark { fill: var(--square-dark); }
   rect.selected { fill: #e3c65b; }
   .cursor { fill: none; stroke: #2f5bea; stroke-width: 0.08; }
   .target { fill: #1d8a4b; opacity: 0.6; }
   .capture { fill: none; stroke: #1d8a4b; stroke-width: 0.08; opacity: 0.8; }
   .coordinate { font-size: 0.2px; fill: #1b2330; opacity: 0.75; }
   .piece { fill-rule: evenodd; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .small { display: inline-block; width: 1.8em; height: 1.8em; vertical-align: middle; margin-right: 0.3rem; background: #8a99ad; border-radius: 4px; }
+  .small { display: inline-block; width: 1.8em; height: 1.8em; vertical-align: middle; margin-right: 0.3rem; background: var(--square-dark); border-radius: 4px; }
   .arrow { opacity: 0.85; }
   .arrow path { fill: none; stroke-width: 0.15; stroke-linecap: round; }
   .played path { stroke: #c62f3b; }

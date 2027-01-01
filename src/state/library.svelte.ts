@@ -2,7 +2,7 @@ import { depthOf, mergeGames, type Depth, type Game, type Source } from '../mode
 import type { Analysis } from '../analysis/analyse'
 import { deleteGames, loadGames, putGames, updateGame } from './db'
 import { isStartDate, startOf, type StartDate } from './start-date'
-import { readStored, writeStored } from './stored'
+import { readStored, stopStoring, writeStored } from './stored'
 
 function storedStart(): StartDate {
   const stored = readStored<unknown>('games-from', null)
@@ -22,6 +22,8 @@ class Library {
   loaded = $state(false)
   /** set when the browser refuses storage, for example in some private windows */
   storageFailed = $state(false)
+  /** the games are those of a made-up player, and nothing is stored */
+  example = $state(false)
   /** one import at a time, so that none overwrites the result of another */
   #queue: Promise<unknown> = Promise.resolve()
 
@@ -32,6 +34,16 @@ class Library {
       this.storageFailed = true
     }
     this.loaded = true
+  }
+
+  /** For visitors without games. What they try out in the example must not mix with their own games later. */
+  async showExample(): Promise<void> {
+    const { loadExample } = await import('../example/example')
+    const games = await loadExample(Date.now())
+    stopStoring()
+    this.from = { ...this.from, on: false }
+    this.all = games
+    this.example = true
   }
 
   setFrom(from: StartDate): void {
@@ -88,3 +100,9 @@ class Library {
 }
 
 export const library = new Library()
+
+/** A fresh start is the surest way to leave nothing behind */
+export function leaveExample(): void {
+  history.replaceState(null, '', location.pathname + location.search)
+  location.reload()
+}

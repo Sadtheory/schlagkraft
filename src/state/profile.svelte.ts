@@ -89,6 +89,11 @@ class ProfileState {
     this.current = buildProfile(games, now, ownRating, book)
     this.#built = { at: analysed.length ? performance.now() : -Infinity, ownRating }
 
+    // With games of one kind only both parts would be the same work again for nothing
+    if (!analysed.some((g) => g.source === 'otb') || analysed.every((g) => g.source === 'otb')) {
+      this.split = null
+      return
+    }
     // One after the other, so that the page can draw in between
     const part = async (only: (game: Game) => boolean) => {
       await new Promise((r) => setTimeout(r))
