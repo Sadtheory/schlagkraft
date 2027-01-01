@@ -12,7 +12,7 @@ Finds strengths and weaknesses in your chess games and builds a weekly training 
 - [x] 4. Weekly plan with Lichess puzzle settings, books and courses
 - [x] 5. Own mistakes as puzzles with spaced repetition
 
-First target group: about 1000 to 2000 rating. Material in German and English. Openings are trained in [Zugkraft](https://zugkraft-production.up.railway.app/) ([code](https://github.com/Sadtheory/zugkraft)). It is only recommended from about 1720 on (1500 before the raises, `src/plan/theory.ts`), a rule of thumb. Below that the plan names the principles of the opening.
+First target group: about 1000 to 2000 rating. Material in German and English. Openings are trained in [Zugkraft](https://sadtheory.github.io/zugkraft/) ([code](https://github.com/Sadtheory/zugkraft)). It is only recommended from about 1720 on (1500 before the raises, `src/plan/theory.ts`), a rule of thumb. Below that the plan names the principles of the opening.
 
 ## The page
 

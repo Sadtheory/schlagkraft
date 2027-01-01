@@ -406,7 +406,7 @@ test('shows the next level without any weakness, and books for the rating that i
   await section(page, 'level')
   await expect(level).toContainText('Von etwa 1800 auf 1900')
   await section(page, 'plan')
-  await expect(zugkraft.first()).toHaveAttribute('href', 'https://zugkraft-production.up.railway.app/')
+  await expect(zugkraft.first()).toHaveAttribute('href', 'https://sadtheory.github.io/zugkraft/')
   await section(page, 'books')
   await expect(books).toContainText('1001 Chess Exercises for Club Players')
   await expect(books).toContainText('entspricht deine heutige dort etwa 1590')

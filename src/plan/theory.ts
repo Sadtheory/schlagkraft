@@ -3,7 +3,7 @@
 import { afterRaise } from '../analysis/reference'
 
 /** Opening trainer with spaced repetition, a separate app by the same author */
-export const ZUGKRAFT = 'https://zugkraft-production.up.railway.app/'
+export const ZUGKRAFT = 'https://sadtheory.github.io/zugkraft/'
 
 /**
  * Over-the-board rating of today. Coaches disagree about the exact point, the usual rule of thumb is 1500 on the
