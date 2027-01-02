@@ -3,6 +3,7 @@
   import { leversOf, STEP, type Lever } from '../plan/level'
   import { materialFor } from '../plan/material'
   import { focusesOf } from '../plan/plan'
+  import { clock } from '../state/clock.svelte'
   import { language, locale, t } from '../state/i18n.svelte'
   import { profile } from '../state/profile.svelte'
   import { HABITS, PRINCIPLES, THEMES } from './advice'
@@ -43,7 +44,7 @@
   const steps = $derived(
     levers.map((l) => {
       const list = puzzlesAbout(puzzles.all, topicOf(l.skill))
-      const { fresh, due } = countsOf(list, training.progress, Date.now())
+      const { fresh, due } = countsOf(list, training.progress, clock.today)
       const theme = focusesOf([{ ...result!.skills.find((s) => s.skill === l.skill)!, verdict: 'weakness' }], result!.rating ?? 1500)[0]?.theme
       return { ...l, list, open: fresh + due, theme }
     }),

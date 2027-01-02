@@ -1,6 +1,7 @@
 <script lang="ts">
   import { analysis } from '../state/analysis.svelte'
   import { depthOf } from '../model/game'
+  import { clock } from '../state/clock.svelte'
   import { locale, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
@@ -10,7 +11,7 @@
   import { view } from '../state/view.svelte'
 
   /** Repetitions that wait, as soon as the progress is read */
-  const due = $derived(training.ready ? countsOf(puzzles.all, training.progress, Date.now()).due : 0)
+  const due = $derived(training.ready ? countsOf(puzzles.all, training.progress, clock.today).due : 0)
   const progress = $derived(
     analysis.running ? (Math.floor((library.games.filter((g) => depthOf(g) >= analysis.level).length / library.games.length) * 100) / 100).toLocaleString(locale(), { style: 'percent' }) : '',
   )
@@ -21,7 +22,7 @@
       { id: 'games', name: t('Partien', 'Games'), on: true, badge: progress, hint: t('analysiert', 'analysed') },
       { id: 'skills', name: t('Stärken und Schwächen', 'Strengths and weaknesses'), on: view.has('skills') },
       { id: 'style', name: t('Spielertyp', 'Type of player'), on: view.has('style') },
-      { id: 'openings', name: t('Eröffnungen', 'Openings'), on: !!profile.current?.player && !!profile.current.style?.own.length },
+      { id: 'openings', name: t('Eröffnungen', 'Openings'), on: view.has('style') && !!profile.current?.player && !!profile.current.style?.own.length },
       { id: 'level', name: t('Nächstes Level', 'Next level'), on: view.has('level') },
       { id: 'plan', name: t('Wochenplan', 'Weekly plan'), on: view.has('plan') },
       { id: 'training', name: t('Aufgaben', 'Puzzles'), on: view.has('training'), badge: due ? due.toLocaleString(locale()) : '', hint: t('fällig', 'due') },

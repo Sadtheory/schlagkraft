@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assumeDates, gamesFromPgn, parsePgn, withoutCopies } from '../src/import/pgn'
-import { fetchStudy, isAnswers, questionsOf, studyIds, withAnswers, type Answers } from '../src/import/study'
+import { fetchStudy, isAnswers, mergeAnswers, questionsOf, studyIds, withAnswers, type Answers } from '../src/import/study'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -89,6 +89,22 @@ describe('questions about chapters', () => {
     const late = withAnswers(raw, me, { [url(1)]: { me: 'white', result: '1-0', month: 12, year: 2026 } })
     expect(new Date(gamesFromPgn(late, me).games[0].playedAt!).toISOString().slice(0, 10)).toBe('2026-11-20')
   })
+})
+
+it('keeps a month when only the year comes from the date for all', () => {
+  const raw = assumeDates(parsePgn(chapter(1)))
+  const me = new Set(['Anna Muster'])
+  const date = (answer: object, all: object) => new Date(gamesFromPgn(withAnswers(raw, me, { 'https://lichess.org/study/AbCd1234/chapter1': answer }, all), me).games[0].playedAt!).toISOString().slice(0, 7)
+  expect(date({ month: 3 }, { month: 9, year: 2024 })).toBe('2024-03')
+  expect(date({}, { month: 9, year: 2024 })).toBe('2024-09')
+  // A year of its own without a month is the middle of that year
+  expect(date({ year: 2023 }, { month: 9, year: 2024 })).toBe('2023-07')
+})
+
+it('adds the answers of a backup to those given here', () => {
+  const own: Answers = { a: { me: 'white' }, b: { me: 'black', year: 2025 }, c: { me: 'skip' } }
+  const merged = mergeAnswers(own, { a: { me: 'black', result: '1-0', month: 2, year: 2020 }, b: { month: 4, year: 2024 }, d: { me: 'white' } })
+  expect(JSON.parse(JSON.stringify(merged))).toEqual({ a: { me: 'white', result: '1-0', month: 2, year: 2020 }, b: { me: 'black', year: 2025 }, c: { me: 'skip' }, d: { me: 'white' } })
 })
 
 it('takes only sound answers from a backup', () => {

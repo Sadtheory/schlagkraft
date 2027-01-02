@@ -73,19 +73,25 @@ function exchange(chess: Chess, square: Square): number {
   const target = chess.get(square)
   if (!target) return 0
   const attackers = chess.attackers(square, chess.turn())
+  const pawns = new Set(attackers.filter((from) => chess.get(from)!.type === 'p'))
   attackers.sort((a, b) => VALUE[chess.get(a)!.type] - VALUE[chess.get(b)!.type])
   // Attackers may be pinned
-  if (!attackers.some((from) => chess.tryMove(from, square, 'q'))) return 0
-  const gain = VALUE[target.type] - exchange(chess, square)
+  const from = attackers.find((from) => chess.tryMove(from, square, 'q'))
+  if (!from) return 0
+  const promoted = pawns.has(from) && (square[1] === '8' || square[1] === '1')
+  const gain = VALUE[target.type] + (promoted ? VALUE.q - VALUE.p : 0) - exchange(chess, square)
   chess.undo()
   return Math.max(0, gain)
 }
 
-/** Material a move wins on its target square */
+/** Material a move wins at first, before the other side takes back */
+const taken = (move: Move) => (move.captured ? VALUE[move.captured] : 0) + (move.promotion ? VALUE[move.promotion] - VALUE.p : 0)
+
+/** Material a capture wins on its target square */
 function gainOf(chess: Chess, move: Move): number {
   if (!move.captured) return 0
   chess.move(move)
-  const gain = VALUE[move.captured] - exchange(chess, move.to)
+  const gain = taken(move) - exchange(chess, move.to)
   chess.undo()
   return gain
 }
@@ -157,7 +163,7 @@ function explain(chess: Chess, game: Game, ply: number, san: string): Pick<Tacti
       const answer = best ? parse(chess, best) : find(chess, game.moves[ply + 1])
       if (mateFor(evals[ply], !white) !== null) return { motif: 'allowedMate' as const, better, answer: answer?.san }
       if (!answer) return null
-      const win = winBy(chess, answer, played.captured ? VALUE[played.captured] : 0)
+      const win = winBy(chess, answer, taken(played))
       return win ? { motif: win === 'capture' ? ('hungPiece' as const) : ('allowedFork' as const), better, answer: answer.san } : null
     } finally {
       chess.undo()
@@ -247,7 +253,7 @@ function removesDefender(chess: Chess, move: Move): boolean {
     const answers = chess.movesTo(move.to)
     return answers.length > 0 && answers.every((answer) => {
       chess.move(answer)
-      const balance = VALUE[move.captured!] - VALUE[answer.captured!]
+      const balance = taken(move) - taken(answer)
       const wins = targets().some((square) => {
         const gain = square === answer.to ? 0 : exchange(chess, square)
         return gain > (before.get(square) ?? 0) && balance + gain >= MIN_GAIN

@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# States of main are checked and published one after the other, so that an older one never replaces a newer one.
+# Of a pull request only the newest state counts.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest

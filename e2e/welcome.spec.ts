@@ -65,6 +65,26 @@ test('shows the example without storing anything', async ({ page }) => {
   expect(stored).toBe(0)
 })
 
+test('keeps the boards of a row if the same one is closed elsewhere', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Beispiel ansehen/ }).click()
+  const skills = page.getByRole('region', { name: 'Stärken und Schwächen' })
+  const top = skills.locator('ul.skills > li > details').filter({ has: page.locator('ul.examples') }).first()
+  const name = (await top.locator('summary strong').first().textContent())!
+  await skills.locator('details.more > summary').first().click()
+  const same = skills.locator('details.more').first().locator('li > details').filter({ has: page.locator('summary strong', { hasText: new RegExp(`^${name}$`) }) }).first()
+  const boardsIn = (row: typeof top) => row.locator('ul.examples li > :not(div:last-child)')
+  const boards = boardsIn(top)
+  await top.locator('summary').first().click()
+  await expect(boards.first()).toBeVisible()
+  const shown = await boards.count()
+  await same.locator('summary').first().click()
+  await expect(boardsIn(same).first()).toBeVisible()
+  await same.locator('summary').first().click()
+  await expect(boardsIn(same)).toHaveCount(0)
+  await expect(boards).toHaveCount(shown)
+})
+
 test('leads new visitors to the right field', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /^Lichess oder Chess.com/ }).click()

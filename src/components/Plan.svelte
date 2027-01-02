@@ -3,6 +3,7 @@
   import { buildPlan, hoursForGame, type Activity, type EndgameTheme, type Focus, type Session } from '../plan/plan'
   import { isFinished, MAX_PAGE, type OwnBook } from '../plan/reading'
   import { books } from '../state/books.svelte'
+  import { clock } from '../state/clock.svelte'
   import { locale, plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
@@ -59,7 +60,7 @@
     new Map(
       [...new Set(plan.days.flat().flatMap((s) => s.topic ?? []))].map((topic) => {
         const list = puzzlesAbout(puzzles.all, topic)
-        const { fresh, due } = countsOf(list, training.progress, Date.now())
+        const { fresh, due } = countsOf(list, training.progress, clock.today)
         return [topic, { list, open: fresh + due }]
       }),
     ),

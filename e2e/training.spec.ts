@@ -59,8 +59,9 @@ test('checks a wrong and a right move on the board with the real engine', async 
   // The first try was wrong, so it is not due before tomorrow
   await page.reload()
   await expect(training).toContainText('Für heute ist alles geübt.')
+  // The page stays open overnight
   await page.clock.setFixedTime(Date.now() + 86_400_000)
-  await page.reload()
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(training).toContainText('1 Wiederholung fällig')
 })
 

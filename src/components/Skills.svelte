@@ -195,8 +195,8 @@
     const proven = list.filter((o) => o.verdict === 'weakness' || o.verdict === 'strength')
     return proven.length ? proven : list.slice(0, 1)
   })
-  /** Boards are only drawn for opened rows */
-  let opened = $state<Partial<Record<Skill, boolean>>>({})
+  /** Boards are only drawn for opened rows. A skill can have several rows, so the place counts as well. */
+  let opened = $state<Record<string, boolean>>({})
 
   const number = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: n < 9.95 ? 1 : 0 })
   const cases = (m: SkillResult) => `${counted(m.skill, m.count)}, ${t('üblich', 'usual')} ${number(m.usual)}`
@@ -233,8 +233,8 @@
   }
 </script>
 
-{#snippet row(m: SkillResult)}
-    <details ontoggle={(e) => (opened[m.skill] = e.currentTarget.open)}>
+{#snippet row(m: SkillResult, place: string)}
+    <details ontoggle={(e) => (opened[`${place} ${m.skill}`] = e.currentTarget.open)}>
       <summary>
         <span class="verdict {m.verdict}"><span aria-hidden="true">{label(m).icon}</span> {label(m).text}</span>
         <span class="text"><strong>{abilityName(m.skill)}</strong> <span class="note">{summary(m)}</span> <span class="trend">{TRENDS[m.trend]()}</span></span>
@@ -253,7 +253,7 @@
         <ul class="examples">
           {#each m.examples as e (`${e.game.id}-${e.ply}`)}
             <li>
-              {#if opened[m.skill]}
+              {#if opened[`${place} ${m.skill}`]}
                 <Board fen={positionsOf(e.game)[e.ply]} flipped={e.game.color === 'black'} played={e.played} better={e.better} label={t('Stellung vor deinem Zug', 'Position before your move')} />
               {/if}
               <div>
@@ -273,7 +273,7 @@
   {#each partsOf(skill) as part (part.title)}
     <h4>{part.title}</h4>
     <ul class="parts">
-      {#each part.skills as p (p.skill)}<li>{@render row(p)}{@render parts(p.skill)}</li>{/each}
+      {#each part.skills as p (p.skill)}<li>{@render row(p, skill)}{@render parts(p.skill)}</li>{/each}
     </ul>
   {/each}
 {/snippet}
@@ -384,14 +384,14 @@
       {#each themes as { theme, roots, shown, count } (theme)}
         <h3 class="area">{AREAS[theme]()}</h3>
         <ul class="skills">
-          {#each shown as m (m.skill)}<li>{@render row(m)}</li>{/each}
+          {#each shown as m (m.skill)}<li>{@render row(m, 'top')}</li>{/each}
         </ul>
         {#if count > shown.length}
           <details class="more" ontoggle={(e) => e.target === e.currentTarget && (unfolded[theme] = e.currentTarget.open)}>
             <summary>{t(`Alle ${count} Bereiche: ${AREAS[theme]()}`, `All ${count} areas: ${AREAS[theme]()}`)}</summary>
             {#if unfolded[theme]}
               <ul class="skills">
-                {#each roots as m (m.skill)}<li>{@render row(m)}{@render parts(m.skill)}</li>{/each}
+                {#each roots as m (m.skill)}<li>{@render row(m, 'all')}{@render parts(m.skill)}</li>{/each}
               </ul>
             {/if}
           </details>

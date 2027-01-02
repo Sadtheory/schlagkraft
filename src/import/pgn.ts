@@ -38,6 +38,16 @@ function clockSeconds(comment: string): number | null {
   return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null
 }
 
+/** Quotes inside of a value should have a backslash, but some programs forget it. Then the value ends at the quote before the bracket. */
+function tagAt(text: string, at: number): RegExpExecArray | null {
+  for (const tag of [/\[\s*(\w+)\s+"((?:\\.|[^"\\])*)"\s*\]/y, /\[\s*(\w+)\s+"((?:\\.|[^\\\r\n])*?)"[ \t]*\]/y]) {
+    tag.lastIndex = at
+    const m = tag.exec(text)
+    if (m) return m
+  }
+  return null
+}
+
 /** Splits a PGN file into games. Moves are not checked here, see `normaliseMoves`. */
 export function parsePgn(text: string): RawGame[] {
   const games: RawGame[] = []
@@ -73,9 +83,7 @@ export function parsePgn(text: string): RawGame[] {
       const end = text.indexOf('\n', i)
       i = end < 0 ? text.length : end + 1
     } else if (c === '[' && (depth === 0 || lineStart)) {
-      const tag = /\[\s*(\w+)\s+"((?:\\.|[^"\\])*)"\s*\]/y
-      tag.lastIndex = i
-      const m = tag.exec(text)
+      const m = tagAt(text, i)
       if (!m) {
         i++
         continue
@@ -83,7 +91,7 @@ export function parsePgn(text: string): RawGame[] {
       // Tags after moves belong to the next game, even if the result is missing
       if (current && current.moves.length) finish()
       game().tags[m[1]] = m[2].replace(/\\(.)/g, '$1')
-      i = tag.lastIndex
+      i += m[0].length
     } else if (c === '(') {
       depth++
       i++

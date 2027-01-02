@@ -28,7 +28,8 @@
   const whole = (input: HTMLInputElement, min: number) => (input.value !== '' && input.valueAsNumber >= min ? Math.min(MAX_PAGE, Math.round(input.valueAsNumber)) : null)
 
   function setPage(book: OwnBook, event: Event & { currentTarget: HTMLInputElement }) {
-    const page = Math.min(whole(event.currentTarget, 0) ?? 0, book.pages ?? MAX_PAGE)
+    // An empty field is no answer, so the old page stays
+    const page = Math.min(whole(event.currentTarget, 0) ?? book.page, book.pages ?? MAX_PAGE)
     books.change(book.title, { page })
     event.currentTarget.value = String(page)
   }
