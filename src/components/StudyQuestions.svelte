@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Answer, Answers, Question } from '../import/study'
+  import { isGameLink } from '../model/game'
   import { locale, t } from '../state/i18n.svelte'
   import { moveNumber, san } from './moves'
 
@@ -48,7 +49,7 @@
   <ul>
     {#each questions.map((q) => ({ q, answer: answers[q.key] ?? {} })) as { q, answer } (q.key)}
       <li class={{ skipped: answer.me === 'skip' }}>
-        <a href={q.key} target="_blank" rel="noreferrer">{q.title}</a>
+        {#if isGameLink(q.key)}<a href={q.key} target="_blank" rel="noreferrer">{q.title}</a>{:else}<span>{q.title}</span>{/if}
         <span class="note">{start(q.moves)}</span>
         <div class="fields">
           {#if q.color}
