@@ -331,3 +331,14 @@ test('ignores a login nobody asked for', async ({ page }) => {
   expect(asked).toBe(false)
   expect(new URL(page.url()).search).toBe('')
 })
+
+test('links a chapter only to the chess sites', async ({ page }) => {
+  const chapter = (title: string, url: string) => `[Event "${title}"]\n[Date "????.??.??"]\n[Result "*"]\n[ChapterName "${title}"]\n[ChapterURL "${url}"]\n\n${MOVES} *\n\n`
+  const text = chapter('Real', 'https://lichess.org/study/AbCd1234/chapter1') + chapter('Fake', 'https://lichess.org.example.com/study/AbCd1234/chapter2') + chapter('Script', 'javascript:alert(1)')
+  await page.goto('/')
+  const card = page.getByRole('region', { name: 'Turnierpartien' })
+  await card.locator('input[type=file]').setInputFiles({ name: 'a.pgn', mimeType: 'text/plain', buffer: Buffer.from(text) })
+  const questions = card.getByRole('group', { name: 'Was fehlt in der Studie?' })
+  for (const title of ['Real', 'Fake', 'Script']) await expect(questions.getByText(title, { exact: true })).toBeVisible()
+  await expect(questions.getByRole('link')).toHaveText(['Real'])
+})

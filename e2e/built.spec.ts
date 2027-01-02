@@ -46,3 +46,10 @@ test('starts and analyses without the internet after the first visit', async ({ 
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href)).json())
   expect(manifest.name).toBe('Schlagkraft')
 })
+
+test('does not start inside a frame of another site', async ({ page, baseURL }) => {
+  await page.setContent(`<iframe src="${baseURL}"></iframe>`)
+  const frame = page.frameLocator('iframe')
+  await expect(frame.getByRole('link', { name: 'Schlagkraft' })).toHaveAttribute('target', '_blank')
+  await expect(frame.getByRole('button')).toHaveCount(0)
+})
