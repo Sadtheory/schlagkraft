@@ -173,6 +173,10 @@ test('builds the own books into the weekly plan', async ({ page }) => {
   await exercises.getByLabel('Seiten insgesamt').blur()
   await exercises.getByLabel('Ich bin auf Seite').fill('120')
   await exercises.getByLabel('Ich bin auf Seite').blur()
+  // Emptying the field does not lose the place
+  await exercises.getByLabel('Ich bin auf Seite').fill('')
+  await exercises.getByLabel('Ich bin auf Seite').blur()
+  await expect(exercises.getByLabel('Ich bin auf Seite')).toHaveValue('120')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 
   const days = plan.locator('.days')
@@ -223,6 +227,23 @@ test('ticks units, keeps the week and measures the practice', async ({ page }) =
   await expect(plan.getByRole('list', { name: 'Geübte Bereiche' })).toContainText(/Figur eingestellt.*Besser geworden/s)
   await expect(plan.getByRole('list', { name: 'Letzte Wochen' }).getByRole('listitem')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('offers no openings if no game counts', async ({ page }) => {
+  const older = games.map((g) => ({ ...g, createdAt: g.createdAt - 40 * DAY }))
+  await page.route('https://lichess.org/**', (route) => route.fulfill({ body: older.map((g) => JSON.stringify(g)).join('\n'), headers: { 'access-control-allow-origin': '*' } }))
+  await page.goto('/')
+  const card = page.getByRole('form', { name: 'Lichess' })
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+  const openings = page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Eröffnungen' })
+  await expect(openings).toBeVisible()
+  const analysis = page.getByRole('region', { name: 'Analyse', exact: true })
+  await analysis.getByLabel('Nur Partien ab einem Datum').check()
+  await analysis.getByLabel('Jahr').selectOption(String(new Date().getFullYear()))
+  await analysis.getByLabel('Monat').selectOption(String(new Date().getMonth()))
+  await expect(analysis).toContainText('160 ältere Partien zählen nirgends mit')
+  await expect(openings).toHaveCount(0)
 })
 
 test('leaves out games before a date', async ({ page }) => {

@@ -45,6 +45,8 @@ export class Training {
   /** the puzzle was tried on an earlier day */
   repeated = $state(false)
   progress = $state.raw<ReadonlyMap<string, Progress>>(new Map())
+  /** set when the browser refuses storage, then the progress lasts until the page is closed */
+  storageFailed = $state(false)
   /** false until the stored progress is read */
   ready = $state(false)
   #setup: TrainingSetup
@@ -62,8 +64,10 @@ export class Training {
 
   async load(): Promise<void> {
     if (this.ready) return
-    // Without storage the progress lasts until the page is closed
-    const list = await this.#setup.load().catch(() => [])
+    const list = await this.#setup.load().catch(() => {
+      this.storageFailed = true
+      return []
+    })
     if (this.ready) return
     this.progress = new Map(list.map((p) => [p.id, p]))
     this.ready = true
@@ -74,7 +78,7 @@ export class Training {
     await this.load()
     const newer = newerProgress(this.progress, list)
     this.progress = new Map([...this.progress, ...newer.map((p) => [p.id, p] as const)])
-    await Promise.all(newer.map((p) => this.#setup.save(p))).catch(() => {})
+    await Promise.all(newer.map((p) => this.#save(p)))
     return newer.length
   }
 
@@ -166,7 +170,15 @@ export class Training {
 
   #store(progress: Progress): void {
     this.progress = new Map(this.progress).set(progress.id, progress)
-    this.#setup.save(progress).catch(() => {})
+    void this.#save(progress)
+  }
+
+  async #save(progress: Progress): Promise<void> {
+    try {
+      await this.#setup.save(progress)
+    } catch {
+      this.storageFailed = true
+    }
   }
 
   async #prepare(place: number): Promise<Task | null> {

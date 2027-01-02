@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from '../state/clock.svelte'
   import { locale, plural, t } from '../state/i18n.svelte'
   import { puzzles } from '../state/puzzles.svelte'
   import { training } from '../state/training.svelte'
@@ -11,7 +12,7 @@
   /** After a round about one topic the next one is about the same */
   const pool = $derived(training.topic ? puzzlesAbout(puzzles.all, training.topic, training.opening?.ids) : puzzles.all)
   const topic = $derived(training.topic && [topicName(training.topic), training.opening && openingName(training.opening)].filter(Boolean).join(', '))
-  const counts = $derived(countsOf(pool, training.progress, Date.now()))
+  const counts = $derived(countsOf(pool, training.progress, clock.today))
   const open = $derived(Math.min(ROUND, counts.fresh + counts.due))
 
   const PLACES: Record<Group, () => string> = {

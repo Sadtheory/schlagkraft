@@ -73,6 +73,18 @@ export function questionsOf(games: RawGame[], names: ReadonlySet<string>, answer
   })
 }
 
+/** The date of a chapter. What it does not say itself comes from the date for all. */
+export function dateOfAnswer(answer: Answer, all: Pick<Answer, 'month' | 'year'>): Pick<Answer, 'month' | 'year'> {
+  return answer.year ? { month: answer.month, year: answer.year } : { month: answer.month ?? all.month, year: all.year }
+}
+
+/** Adds the answers of a backup. Those given here count, a backup can be older. */
+export function mergeAnswers(own: Answers, other: Answers): Answers {
+  const merged = { ...other, ...own }
+  for (const key of Object.keys(own)) if (other[key]) merged[key] = { ...other[key], ...own[key], ...dateOfAnswer(own[key], other[key]) }
+  return merged
+}
+
 /** Fills the answers in. A date for all is used where a chapter has none of its own. */
 export function withAnswers(games: RawGame[], names: ReadonlySet<string>, answers: Answers, all: Pick<Answer, 'month' | 'year'> = {}): RawGame[] {
   const questions = new Map(questionsOf(games, names, answers).map((q) => [q.key, q]))
@@ -80,7 +92,7 @@ export function withAnswers(games: RawGame[], names: ReadonlySet<string>, answer
     const question = questions.get(game.tags.ChapterURL)
     if (!question) return game
     const answer = answers[question.key] ?? {}
-    const { year, month } = answer.year ? answer : all
+    const { year, month } = dateOfAnswer(answer, all)
     const guess = question.date && year ? pgnDate(`${year}.${month ? String(month).padStart(2, '0') : '??'}.??`) : null
     return {
       ...game,

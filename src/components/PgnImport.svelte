@@ -3,12 +3,13 @@
   import { askPermission, withPermission, type Return } from '../import/lichess-login'
   import { CHESSBASE_EXTENSIONS, isChessBase, readChessBase } from '../import/chessbase'
   import { ImportError, type ImportErrorKind } from '../import/http'
-  import { fetchStudy, isSide, questionsOf, studyIds, withAnswers, type Answers } from '../import/study'
+  import { dateOfAnswer, fetchStudy, isSide, questionsOf, studyIds, withAnswers } from '../import/study'
   import StudyQuestions from './StudyQuestions.svelte'
   import { assumeDates, decodePgn, gamesFromPgn, parsePgn, playerNames, withoutCopies, type RawGame, type SkipReason } from '../import/pgn'
   import { plural, t } from '../state/i18n.svelte'
   import { library } from '../state/library.svelte'
   import { readStored, writeStored } from '../state/stored'
+  import { studyAnswers } from '../state/study-answers.svelte'
 
   let { back }: { back: Return | null } = $props()
 
@@ -23,13 +24,12 @@
   let loading = $state<AbortController | null>(null)
   /** The study could be private, then a login helps */
   let locked = $state(false)
-  /** Remembered, so that loading the study again asks only for new chapters */
-  let answers = $state.raw<Answers>(readStored('study-answers', {}))
   let dateForAll = $state.raw<{ month?: number; year?: number }>({})
   let message = $state<{ ok: boolean; text: () => string } | null>(null)
 
   const ACCEPT = ['pgn', 'txt', ...CHESSBASE_EXTENSIONS].map((extension) => `.${extension}`).join()
 
+  const answers = $derived(studyAnswers.all)
   const names = $derived(playerNames(raw))
   const questions = $derived(questionsOf(raw, new Set(chosen), answers))
   const ready = $derived(chosen.length > 0 || questions.some((q) => q.color && isSide(answers[q.key]?.me)))
@@ -166,6 +166,12 @@
     if (!chosen.length && names.length > 2 && names[0].count > (names[1]?.count ?? 0)) chosen = [names[0].name]
   }
 
+  function cancel() {
+    raw = []
+    // It was meant for these chapters, not for the next study
+    dateForAll = {}
+  }
+
   async function take() {
     busy = true
     library.importing++
@@ -186,11 +192,9 @@
     if (left) skipped.notPlayer! -= left
     const hint = questions.some((q) => q.result && !answers[q.key]?.result)
     if (questions.length) {
-      const { month, year } = dateForAll
-      const dated = questions.filter((q) => q.date && year && !answers[q.key]?.year).map((q) => [q.key, { ...answers[q.key], month, year }])
-      answers = { ...answers, ...Object.fromEntries(dated) }
+      const dated = questions.filter((q) => q.date && dateForAll.year).map((q) => [q.key, { ...answers[q.key], ...dateOfAnswer(answers[q.key] ?? {}, dateForAll) }])
+      studyAnswers.store({ ...answers, ...Object.fromEntries(dated) })
       dateForAll = {}
-      writeStored('study-answers', answers)
     }
     writeStored('pgn-names', [...new Set([...readStored<string[]>('pgn-names', []), ...chosen])])
     const fresh = withoutCopies(games, library.all)
@@ -231,10 +235,10 @@
     </fieldset>
     <p class="note">{t('Steht dein Name in mehreren Schreibweisen da, wähle alle.', 'If your name is spelled in several ways, select all of them.')}</p>
     {/if}
-    {#if questions.length}<StudyQuestions {questions} bind:answers bind:all={dateForAll} />{/if}
+    {#if questions.length}<StudyQuestions {questions} bind:answers={studyAnswers.all} bind:all={dateForAll} />{/if}
     <div class="row">
       <button type="button" class="primary" disabled={!ready || busy} onclick={take}>{busy ? t('Lese …', 'Reading …') : t('Übernehmen', 'Import')}</button>
-      <button type="button" disabled={busy} onclick={() => (raw = [])}>{t('Abbrechen', 'Cancel')}</button>
+      <button type="button" disabled={busy} onclick={cancel}>{t('Abbrechen', 'Cancel')}</button>
     </div>
   {:else}
     <p class="note">{t('Partien am echten Brett zählen mindestens dreifach. Die Datei bleibt in deinem Browser.', 'Over-the-board games count at least three times. The file stays in your browser.')}</p>

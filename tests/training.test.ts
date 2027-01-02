@@ -186,6 +186,16 @@ describe('Training', () => {
     expect([training.phase, training.results, world.saved.length]).toEqual(['shown', [false], 1])
   })
 
+  it('says so if the progress cannot be stored', async () => {
+    const { training } = setup()
+    await training.load()
+    expect(training.storageFailed).toBe(false)
+    const refusing = new Training({ startEngine: async () => { throw new Error('unused') }, load: async () => [], save: async () => { throw new Error('full') }, random: Math.random })
+    expect(await refusing.restore([{ id: 'a', box: 1, due: 5 }])).toBe(1)
+    expect(refusing.storageFailed).toBe(true)
+    expect(refusing.progress.has('a')).toBe(true)
+  })
+
   it('survives one crash and reports an engine that does not work', async () => {
     const once = setup(1)
     await once.training.start([puzzle('a', 'board')])

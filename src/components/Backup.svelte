@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Answers } from '../import/study'
   import { readBackup, SETTINGS, writeBackup } from '../state/backup'
   import { books } from '../state/books.svelte'
   import type { OwnBook } from '../plan/reading'
@@ -9,6 +10,7 @@
   import { library } from '../state/library.svelte'
   import { profile } from '../state/profile.svelte'
   import { readStored, writeStored } from '../state/stored'
+  import { studyAnswers } from '../state/study-answers.svelte'
   import { training } from '../state/training.svelte'
 
   let message = $state<{ ok: boolean; text: () => string } | null>(null)
@@ -45,8 +47,9 @@
       return
     }
     // These are shown at once, the others after the next visit
-    const live = ['own-rating', 'books', 'practice', 'games-from']
+    const live = ['own-rating', 'books', 'practice', 'games-from', 'study-answers']
     for (const [key, value] of Object.entries(backup.settings)) if (!live.includes(key)) writeStored(key, value)
+    if (backup.settings['study-answers']) studyAnswers.add(backup.settings['study-answers'] as Answers)
     if (backup.settings['games-from']) library.setFrom(backup.settings['games-from'] as StartDate)
     if (typeof backup.settings['own-rating'] === 'number') profile.setOwnRating(backup.settings['own-rating'])
     if (backup.settings.books) books.add(backup.settings.books as OwnBook[])

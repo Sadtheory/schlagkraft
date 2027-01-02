@@ -44,6 +44,14 @@ describe('tacticsOf', () => {
     expect(tacticsOf(missed).errors).toMatchObject([{ ply: 7, motif: 'missedFork', better: 'Nxc2+' }])
   })
 
+  it('counts the new piece when a capture promotes', () => {
+    const line = 'e4 d5 exd5 c6 dxc6 a6 cxb7 a5 bxc8=Q Qxc8'
+    // White has won a bishop for the pawn, so nothing was hung. Taking the rook was better.
+    expect(tacticsOf(game(line, { evals: { 8: { cp: -900 }, 9: { cp: -900 } }, best: { 8: 'b7a8q' } })).errors).toMatchObject([{ ply: 8, motif: 'missedCapture', better: 'bxa8=Q' }])
+    // The bishop is protected, but is lost for a pawn
+    expect(tacticsOf(game(line, { evals: { 7: { cp: 900 }, 8: { cp: 900 }, 9: { cp: 900 } }, color: 'black' })).errors).toMatchObject([{ ply: 7, motif: 'hungPiece', answer: 'bxc8=Q' }])
+  })
+
   it('counts mates on the board and those that were missed', () => {
     const found = game('e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#', { evals: { 5: { mate: 1 }, 6: { mate: 1 } } })
     expect(tacticsOf(found)).toMatchObject({ mateChances: 1, errors: [] })

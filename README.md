@@ -211,7 +211,7 @@ Openings follow the same idea (`src/analysis/style.ts`):
 | Trait | Measure |
 |---|---|
 | Waits or advances | Share of the first 15 own moves that enter the opponent's half |
-| Whole board or king | Share of the middlegame with at least two own pieces next to the enemy king |
+| Whole board or king | Share of the middlegame in which at least two own pieces aim at squares around the enemy king, and more than the opponent aims at the own one |
 | Trades or keeps pieces | Pieces on the board after 20 moves |
 | Open or closed centre | Pawns on the d and e files after 15 moves |
 | Guards or gives material | At least a pawn behind for four half moves in the first 15 moves, without a bad position |
@@ -229,7 +229,7 @@ Games over the board are compared with a typical game over the board (`src/analy
 
 ## Backup
 
-Games with their analysis, training progress, practice, own books and settings can be saved to a JSON file and loaded in another browser (`src/state/backup.ts`). Loading adds to what is there. Every entry is checked first, moves have to be legal and links have to lead to Lichess or Chess.com.
+Games with their analysis, training progress, practice, own books and settings can be saved to a JSON file and loaded in another browser (`src/state/backup.ts`). Loading adds to what is there, of two answers about the same chapter of a study the one on this device counts. Every entry is checked first, moves have to be legal and links have to lead to Lichess or Chess.com.
 
 Database and settings still carry the first name of the project, `schachplan`, because a new one would lose stored games.
 

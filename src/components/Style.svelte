@@ -2,6 +2,7 @@
   import { CHOICES, MIN_GAMES, type OpeningVerdict, type Slot, type TraitResult } from '../analysis/style'
   import type { AreaResult, PlayerType, StrengthType } from '../analysis/types'
   import type { Trait } from '../analysis/traits'
+  import { clock } from '../state/clock.svelte'
   import { locale, plural, t } from '../state/i18n.svelte'
   import { profile } from '../state/profile.svelte'
   import { puzzles } from '../state/puzzles.svelte'
@@ -147,7 +148,7 @@
     const choices = [
       ...(opening ? [{ opening, list: puzzlesAbout(puzzles.all, topic, opening.ids) }] : []),
       { opening: null, list: puzzlesAbout(puzzles.all, topic) },
-    ].map((c) => { const { fresh, due } = countsOf(c.list, training.progress, Date.now()); return { ...c, open: fresh + due } })
+    ].map((c) => { const { fresh, due } = countsOf(c.list, training.progress, clock.today); return { ...c, open: fresh + due } })
     return { skill, topic, practice, choices, likely: profile.current!.skills.find((s) => s.skill === skill)!.likely! }
   })
   function practise(choice: NonNullable<typeof weak>['choices'][number]) {

@@ -88,6 +88,8 @@
 <main>
   {#if library.storageFailed}
     <p class="bad" role="alert">{t('Dein Browser speichert die Partien nicht. Nach dem Neuladen sind sie weg.', 'Your browser does not store the games. They are gone after a reload.')}</p>
+  {:else if training.storageFailed}
+    <p class="bad" role="alert">{t('Dein Browser speichert deinen Übungsstand nicht. Nach dem Neuladen ist er weg.', 'Your browser does not store your training progress. It is gone after a reload.')}</p>
   {/if}
   {#if library.example}
     <div class="card example" role="note">

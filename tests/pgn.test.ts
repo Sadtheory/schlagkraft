@@ -59,6 +59,11 @@ describe('PGN reader', () => {
     expect(pgnDate(undefined)).toBeNull()
   })
 
+  it('reads names with quotes, with and without a backslash', () => {
+    const tags = (white: string) => parsePgn(`[Event "A"] [White "${white}"]\n[Black "B"]\n\n1. e4 e5 1-0`).map((g) => [g.tags, g.moves])
+    for (const name of ['Anna "Ace" Muster', 'Anna \\"Ace\\" Muster']) expect(tags(name)).toEqual([[{ Event: 'A', White: 'Anna "Ace" Muster', Black: 'B' }, ['e4', 'e5']]])
+  })
+
   it('classifies time controls', () => {
     expect(['5400+30', '40/7200:3600', '600', '180+2', '60', '1/86400', '-', undefined].map(speedOf)).toEqual([
       'classical', 'classical', 'rapid', 'blitz', 'bullet', 'correspondence', 'unknown', 'unknown',
