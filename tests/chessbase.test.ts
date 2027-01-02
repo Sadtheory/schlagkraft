@@ -106,7 +106,7 @@ describe('sets of files', () => {
 
   it('reports a file it does not know', () => {
     const files = classicFiles('a', database({})).map((f) => ({ ...f, bytes: f.name.endsWith('cbp') ? new Uint8Array(5) : f.bytes }))
-    expect(readChessBase(files)).toEqual({ databases: [], missing: [], broken: ['a'] })
+    expect(readChessBase(files)).toEqual({ databases: [], missing: [], waiting: [], broken: ['a'] })
   })
 
   it('knows its files by the ending', () => {

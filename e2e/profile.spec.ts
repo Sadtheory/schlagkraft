@@ -281,13 +281,47 @@ test('gets new games by itself', async ({ page }) => {
   await expect(page.getByText('1 neue Partie von Lichess.')).toBeVisible()
   await expect(page.getByRole('heading', { name: '160 Partien' })).toBeVisible()
   expect(new URL(asked[1]).searchParams.get('since')).not.toBeNull()
+  expect(new URL(asked[2]).searchParams.get('perfType')).toBe('correspondence')
 
   await page.locator('summary', { hasText: 'Partien holen' }).click()
   await page.getByLabel(/beim Öffnen der Seite selbst holen/).uncheck()
   await hoursAgo()
   await page.reload()
   await expect(page.getByRole('heading', { name: '160 Partien' })).toBeVisible()
-  expect(asked).toHaveLength(2)
+  expect(asked).toHaveLength(3)
+})
+
+test('makes up for correspondence games that could not be loaded', async ({ page }) => {
+  const DAY = 86_400_000
+  const now = Date.now()
+  const at = (id: string, started: number, ended: number, speed: string) => ({ ...games[0], id, createdAt: now - started * DAY, lastMoveAt: now - ended * DAY, speed })
+  const first = at('firstone', 10, 10, 'blitz')
+  const slow = at('slowgame', 40, 6, 'correspondence')
+  const newest = at('newestxx', 1, 1, 'blitz')
+  let quick = [first]
+  let status = 429
+  await page.route('https://lichess.org/**', (route) => {
+    const headers = { 'access-control-allow-origin': '*' }
+    if (!new URL(route.request().url()).searchParams.has('perfType')) return route.fulfill({ body: quick.map((g) => JSON.stringify(g)).join('\n'), headers })
+    return route.fulfill({ status, body: status === 200 ? JSON.stringify(slow) : '', headers })
+  })
+  await page.goto('/')
+  const card = page.getByRole('form', { name: 'Lichess' })
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+  await expect(card.getByRole('status')).toContainText('1 neue Partie')
+
+  const again = async () => {
+    await page.evaluate(() => localStorage.setItem('schachplan-fetched-lichess', '0'))
+    await page.reload()
+  }
+  quick = [newest]
+  await again()
+  await expect(page.getByRole('heading', { name: '2 Partien' })).toBeVisible()
+  // The newest game is younger than the end of the slow one, which is still found
+  status = 200
+  await again()
+  await expect(page.getByRole('heading', { name: '3 Partien' })).toBeVisible()
 })
 
 test('shows over-the-board and online games side by side', async ({ page }) => {

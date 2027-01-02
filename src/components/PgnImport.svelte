@@ -44,6 +44,8 @@
     illegal: () => t('nicht lesbar', 'unreadable'),
   }
 
+  const baseOf = (name: string) => name.slice(0, name.lastIndexOf('.')).toLowerCase()
+
   async function read(event: Event & { currentTarget: HTMLInputElement }) {
     const input = event.currentTarget
     const files = [...(input.files ?? [])]
@@ -52,29 +54,36 @@
     filter = ''
     // The same file can be chosen again
     input.value = ''
-    const databases = [...waiting, ...files.filter((f) => isChessBase(f.name))]
+    const chosenDatabases = files.filter((f) => isChessBase(f.name))
+    // Somebody who chooses other files has given up on the incomplete database
+    const bases = new Set(chosenDatabases.map((f) => baseOf(f.name)))
+    const databases = [...waiting.filter((f) => bases.has(baseOf(f.name))), ...chosenDatabases]
     waiting = []
+    const problems: (() => string)[] = []
+    library.importing++
     try {
       const fromPgn = await Promise.all(files.filter((f) => !isChessBase(f.name)).map(async (f) => parsePgn(decodePgn(await f.arrayBuffer()))))
       const found = readChessBase(await Promise.all(databases.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))))
       if (found.missing.length) {
-        waiting = databases
+        waiting = databases.filter((f) => found.waiting.includes(f.name))
         const names = found.missing.join(', ')
-        message = { ok: false, text: () => t(`Es fehlt noch: ${names}. Die Dateien liegen im selben Ordner.`, `Still missing: ${names}. The files are in the same folder.`) }
-        return
+        problems.push(() => t(`Es fehlt noch: ${names}. Die Dateien liegen im selben Ordner.`, `Still missing: ${names}. The files are in the same folder.`))
       }
       if (found.broken.length) {
         const names = found.broken.join(', ')
-        message = { ok: false, text: () => t(`Nicht lesbar: ${names}. Speichere die Datenbank in ChessBase als PGN und lade diese Datei.`, `Unreadable: ${names}. Save the database as PGN in ChessBase and load that file.`) }
-        return
+        problems.push(() => t(`Nicht lesbar: ${names}. Speichere die Datenbank in ChessBase als PGN und lade diese Datei.`, `Unreadable: ${names}. Save the database as PGN in ChessBase and load that file.`))
       }
+      // What can be read is not held back by the rest
       raw = [...fromPgn, ...found.databases].flatMap(assumeDates)
     } catch {
       message = { ok: false, text: () => t('Die Datei lässt sich nicht öffnen. Vielleicht ist sie zu groß.', 'The file cannot be opened. It may be too large.') }
       return
+    } finally {
+      library.importing--
     }
     suggestName()
-    if (!names.length && !questions.length) message = { ok: false, text: () => t('In der Datei stehen keine Partien.', 'The file contains no games.') }
+    if (problems.length) message = { ok: false, text: () => problems.map((text) => text()).join(' ') }
+    else if (!names.length && !questions.length) message = { ok: false, text: () => t('In der Datei stehen keine Partien.', 'The file contains no games.') }
   }
 
   const ERRORS: Record<ImportErrorKind, () => string> = {
@@ -109,6 +118,7 @@
     message = null
     const controller = new AbortController()
     loading = controller
+    library.importing++
     try {
       const found = await get(ids, controller.signal)
       writeStored('studies', studies.trim())
@@ -124,6 +134,7 @@
       message = { ok: false, text: permitted && kind === 'forbidden' ? () => t('Dieses Lichess-Konto darf die Studie nicht lesen.', 'This Lichess account may not read the study.') : ERRORS[kind] }
     } finally {
       loading = null
+      library.importing--
     }
   }
 
@@ -157,6 +168,16 @@
 
   async function take() {
     busy = true
+    library.importing++
+    try {
+      await store()
+    } finally {
+      busy = false
+      library.importing--
+    }
+  }
+
+  async function store() {
     // Let the button show its state before the moves are checked
     await new Promise((r) => setTimeout(r))
     const own = new Set(chosen)
@@ -187,13 +208,17 @@
       },
     }
     raw = []
-    busy = false
   }
 </script>
+
+{#snippet status()}
+  {#if message}<p class={['note', message.ok ? 'good' : 'bad']} role="status">{message.text()}</p>{/if}
+{/snippet}
 
 <section class="card" bind:this={card} aria-label={t('Turnierpartien', 'Tournament games')}>
   <h3>{t('Turnierpartien (PGN, ChessBase oder Studie)', 'Tournament games (PGN, ChessBase or study)')}</h3>
   {#if names.length || questions.length}
+    {@render status()}
     {#if names.length}
     <fieldset>
       <legend>{t('Wer bist du?', 'Which player are you?')}</legend>
@@ -247,7 +272,7 @@
         <li>{t('Ein fehlendes Datum schätzen wir aus den Nachbarkapiteln. Geht das nicht, fragen wir dich nach Monat und Jahr.', 'We estimate a missing date from the chapters around it. If that is not possible, we ask you for month and year.')}</li>
       </ul>
     </details>
-    {#if message}<p class={['note', message.ok ? 'good' : 'bad']} role="status">{message.text()}</p>{/if}
+    {@render status()}
     {#if locked}
       <button type="button" class="primary" onclick={login}>{t('Bei Lichess anmelden', 'Log in on Lichess')}</button>
       <p class="note">{t('Du meldest dich auf lichess.org an und erlaubst nur das Lesen deiner Studien. Schlagkraft sieht dein Passwort nicht und gibt den Zugriff nach dem Laden sofort zurück.', 'You log in on lichess.org and only allow reading your studies. Schlagkraft does not see your password and gives the access back right after loading.')}</p>

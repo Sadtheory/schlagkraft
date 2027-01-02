@@ -28,27 +28,31 @@ export interface ChessBaseResult {
   databases: RawGame[][]
   /** names of the files that have to be chosen as well */
   missing: string[]
+  /** names of the chosen files that wait for those */
+  waiting: string[]
   /** databases that could not be read */
   broken: string[]
 }
 
 export function readChessBase(files: DatabaseFile[]): ChessBaseResult {
-  const sets = new Map<string, { name: string; kind: keyof typeof REQUIRED; files: Map<string, Uint8Array> }>()
+  const sets = new Map<string, { name: string; kind: keyof typeof REQUIRED; files: Map<string, Uint8Array>; chosen: string[] }>()
   for (const file of files) {
     const extension = extensionOf(file.name)
     const name = file.name.slice(0, -extension.length - 1)
     const kind = REQUIRED.modern.includes(extension) ? 'modern' : 'classic'
     const key = `${kind}/${name.toLowerCase()}`
-    const set = sets.get(key) ?? { name, kind, files: new Map() }
+    const set = sets.get(key) ?? { name, kind, files: new Map<string, Uint8Array>(), chosen: [] as string[] }
     set.files.set(extension, file.bytes)
+    set.chosen.push(file.name)
     sets.set(key, set)
   }
 
-  const result: ChessBaseResult = { databases: [], missing: [], broken: [] }
-  for (const { name, kind, files: found } of sets.values()) {
+  const result: ChessBaseResult = { databases: [], missing: [], waiting: [], broken: [] }
+  for (const { name, kind, files: found, chosen } of sets.values()) {
     const missing = REQUIRED[kind].filter((extension) => !found.has(extension))
     if (missing.length) {
       result.missing.push(...missing.map((extension) => `${name}.${extension}`))
+      result.waiting.push(...chosen)
       continue
     }
     const parts = REQUIRED[kind].map((extension) => new Bytes(found.get(extension)!))

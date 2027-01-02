@@ -63,8 +63,36 @@ export function isSameGame(a: Game, b: Game): boolean {
   return a.moves.every((move, i) => move === b.moves[i])
 }
 
+/** Dates from a file are at noon, or the middle of two of those. Only the sites know the time. */
+const isExact = (time: number | null) => time !== null && time % (DAY / 4) !== 0
+
+/** The game with the analysis of the other copy, if that one is more precise */
+export function withBetterAnalysis(game: Game, other: Game): Game {
+  return depthOf(other) > depthOf(game) ? { ...game, evals: other.evals, best: other.best, depth: other.depth } : game
+}
+
+/** A newer copy of a known game. What only the known one says is kept, because a file often says less than the site. */
+function renewed(known: Game, copy: Game): Game {
+  const keepsTime = copy.playedAt === null || (copy.source !== 'otb' && isExact(known.playedAt) && !isExact(copy.playedAt))
+  return withBetterAnalysis(
+    {
+      ...copy,
+      playedAt: keepsTime ? known.playedAt : copy.playedAt,
+      opponent: copy.opponent === '?' ? known.opponent : copy.opponent,
+      speed: copy.speed === 'unknown' ? known.speed : copy.speed,
+      myRating: copy.myRating ?? known.myRating,
+      opponentRating: copy.opponentRating ?? known.opponentRating,
+      opening: copy.opening ?? known.opening,
+      clocks: copy.clocks ?? known.clocks,
+      control: copy.control ?? known.control,
+      url: copy.url ?? known.url,
+    },
+    known,
+  )
+}
+
 /**
- * Adds new games. A game with a known id is replaced, because Lichess may have analysed it since.
+ * Adds new games. A game with a known id is renewed, because Lichess may have analysed it since.
  * An analysis made here is kept if the new copy has none or a less precise one.
  */
 export function mergeGames(existing: Game[], incoming: Game[]): { games: Game[]; added: number; duplicates: number } {
@@ -77,8 +105,7 @@ export function mergeGames(existing: Game[], incoming: Game[]): { games: Game[];
   let duplicates = 0
   for (const g of incoming) {
     if (byId.has(g.id)) {
-      const known = byId.get(g.id)!
-      byId.set(g.id, g.evals && depthOf(g) >= depthOf(known) ? g : { ...g, evals: known.evals, best: known.best, ...(known.depth && { depth: known.depth }) })
+      byId.set(g.id, renewed(byId.get(g.id)!, g))
       duplicates++
       continue
     }

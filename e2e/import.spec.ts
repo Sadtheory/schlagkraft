@@ -58,6 +58,82 @@ test('imports a ChessBase database and asks for the files that are missing', asy
   await expect(card.getByRole('status')).toHaveText('1 neue Partie')
 })
 
+test('reads a PGN file although a ChessBase database is incomplete', async ({ page }) => {
+  const part = { name: 'Partien.cbh', mimeType: 'application/octet-stream', buffer: Buffer.from('x') }
+  await page.goto('/')
+  const card = page.getByRole('region', { name: 'Turnierpartien' })
+  const input = card.locator('input[type=file]')
+  // Chosen together: the games are there, and the page says what is missing
+  await input.setInputFiles([part, FILE])
+  await expect(card.getByRole('status')).toContainText('Es fehlt noch: Partien.cbg')
+  await expect(card.getByRole('checkbox', { name: /Muster, Anna/ })).toBeChecked()
+  await card.getByRole('button', { name: 'Abbrechen' }).click()
+  // Chosen afterwards: nobody waits for the database any more
+  await input.setInputFiles(part)
+  await expect(card.getByRole('status')).toContainText('Es fehlt noch')
+  await input.setInputFiles(FILE)
+  await expect(card.getByRole('status')).toHaveCount(0)
+  await card.getByRole('button', { name: 'Übernehmen' }).click()
+  await expect(card.getByRole('status')).toHaveText('2 neue Partien · 1 ohne dich')
+})
+
+test('keeps an analysis that another tab has stored', async ({ page, context }) => {
+  const take = async (tab: typeof page) => {
+    const card = tab.getByRole('region', { name: 'Turnierpartien' })
+    if (!(await card.isVisible())) await tab.getByRole('heading', { name: 'Partien holen' }).click()
+    await card.locator('input[type=file]').setInputFiles(FILE)
+    await card.getByRole('button', { name: 'Übernehmen' }).click()
+  }
+  const evals = (change: boolean) =>
+    page.evaluate((change) => new Promise<number>((resolve, reject) => {
+      const request = indexedDB.open('schachplan')
+      request.onsuccess = () => {
+        const tx = request.result.transaction('games', 'readwrite')
+        const store = tx.objectStore('games')
+        let count = 0
+        store.getAll().onsuccess = (event) => {
+          for (const game of (event.target as IDBRequest<{ moves: string[]; evals?: unknown[] }[]>).result) {
+            if (game.evals) count++
+            if (change) store.put({ ...game, evals: game.moves.map(() => ({ cp: 0 })), best: {}, depth: 2 })
+          }
+        }
+        tx.oncomplete = () => { request.result.close(); resolve(count) }
+        tx.onerror = () => reject(tx.error)
+      }
+    }), change)
+  await page.goto('/')
+  await take(page)
+  await expect(page.getByRole('region', { name: 'Turnierpartien' }).getByRole('status')).toContainText('2 neue Partien')
+  const old = await context.newPage()
+  await old.goto('/')
+  await expect(old.getByRole('heading', { name: '2 Partien' })).toBeVisible()
+  // The first tab analyses, the other one does not know about it and imports again
+  await evals(true)
+  await expect(old.getByRole('navigation').locator('a[href="#skills"]')).toHaveCount(0)
+  await take(old)
+  // It takes over what it finds
+  await expect(old.getByRole('navigation').locator('a[href="#skills"]')).toBeVisible()
+  expect(await evals(false)).toBe(2)
+})
+
+test('offers no example while games are being loaded', async ({ page }) => {
+  let answer = () => {}
+  const waiting = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('https://lichess.org/**', async (route) => {
+    await waiting
+    await route.fulfill({ body: '', headers: { 'access-control-allow-origin': '*' } })
+  })
+  await page.goto('/')
+  const card = page.getByRole('form', { name: 'Lichess' })
+  const example = page.getByRole('button', { name: /^Beispiel ansehen/ })
+  await expect(example).toBeEnabled()
+  await card.getByLabel('Benutzername').fill('Tester')
+  await card.getByRole('button', { name: 'Partien laden' }).click()
+  await expect(example).toBeDisabled()
+  answer()
+  await expect(example).toBeEnabled()
+})
+
 test('loads Lichess games and weighs over-the-board games higher', async ({ page }) => {
   const players = { white: { user: { id: 'tester', name: 'Tester' } }, black: { user: { id: 'other', name: 'Other' } } }
   const game = { id: 'abcdefgh', variant: 'standard', speed: 'rapid', status: 'mate', createdAt: Date.now(), winner: 'white', moves: MOVES.replace(/\d+\. /g, ''), players }

@@ -4,7 +4,7 @@ import type { Profile, SkillResult, Verdict } from '../src/analysis/profile'
 import { areaOf, SKILLS, type Skill } from '../src/analysis/skills'
 import { leversOf } from '../src/plan/level'
 import { isIn, MATERIAL, materialFor, topicFor, type Topic } from '../src/plan/material'
-import { buildPlan, focusesOf } from '../src/plan/plan'
+import { buildPlan, focusesOf, hoursForGame } from '../src/plan/plan'
 
 const none = { ratio: null, error: Infinity }
 const skill = (name: Skill, ratio: number, verdict: Verdict = 'weakness'): SkillResult => ({
@@ -63,6 +63,18 @@ describe('buildPlan', () => {
     expect(new Set(clocks(8, 4))).toEqual(new Set(['30+20']))
     expect(new Set(clocks(4, 4))).toEqual(new Set(['15+10']))
     expect(clocks(1, 4)).toEqual([])
+  })
+
+  it('knows from how many hours on there is a long game', () => {
+    const plays = (hours: number, days: number) => buildPlan(hours, days, null).days.flat().some((s) => s.activity === 'play')
+    for (const days of DAYS) {
+      const hours = hoursForGame(0.5, 40, days, null)!
+      expect(plays(hours, days)).toBe(true)
+      for (let less = 0.5; less < hours; less += 0.5) expect(plays(less, days)).toBe(false)
+    }
+    // An hour on one day is more than 30 minutes, but too little next to everything else
+    expect(hoursForGame(1, 40, 1, null)).toBe(1.5)
+    expect(hoursForGame(0.5, 1, 7, null)).toBeNull()
   })
 
   it('mixes after two units on weaknesses', () => {

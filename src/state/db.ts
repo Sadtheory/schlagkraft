@@ -1,7 +1,7 @@
 // Games and what was computed from them stay in this browser, in IndexedDB.
 
 import type { GameResults } from '../analysis/results'
-import type { Game } from '../model/game'
+import { depthOf, withBetterAnalysis, type Game } from '../model/game'
 import type { Progress } from '../training/puzzles'
 import { isReadOnly } from './stored'
 
@@ -49,16 +49,28 @@ export function loadGames(): Promise<Game[]> {
   return transact<Game[]>(GAMES, 'readonly', (store) => store.getAll())
 }
 
-export function putGames(games: Game[]): Promise<void> {
-  return transact<void>(GAMES, 'readwrite', (store) => games.forEach((g) => store.put(g)))
+/** Stores games and returns those for which another tab has stored a better analysis in the meantime, with that one */
+export async function putGames(games: Game[]): Promise<Game[]> {
+  const improved: Game[] = []
+  await transact<void>(GAMES, 'readwrite', (store) => {
+    for (const game of games) {
+      const stored: IDBRequest<Game | undefined> = store.get(game.id)
+      stored.onsuccess = () => {
+        const best = stored.result ? withBetterAnalysis(game, stored.result) : game
+        if (best !== game) improved.push(best)
+        store.put(best)
+      }
+    }
+  })
+  return improved
 }
 
-/** Stores a changed game, unless it was removed in the meantime, for example in another tab */
+/** Stores a new analysis, unless the game was removed or analysed more precisely in the meantime, for example in another tab */
 export function updateGame(game: Game): Promise<void> {
   return transact<void>(GAMES, 'readwrite', (store) => {
-    const known = store.getKey(game.id)
-    known.onsuccess = () => {
-      if (known.result !== undefined) store.put(game)
+    const stored: IDBRequest<Game | undefined> = store.get(game.id)
+    stored.onsuccess = () => {
+      if (stored.result && depthOf(stored.result) <= depthOf(game)) store.put(game)
     }
   })
 }

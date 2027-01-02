@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Skill } from '../analysis/skills'
-  import { buildPlan, type Activity, type EndgameTheme, type Focus, type Session } from '../plan/plan'
+  import { buildPlan, hoursForGame, type Activity, type EndgameTheme, type Focus, type Session } from '../plan/plan'
   import { isFinished, MAX_PAGE, type OwnBook } from '../plan/reading'
   import { books } from '../state/books.svelte'
   import { locale, plural, t } from '../state/i18n.svelte'
@@ -77,6 +77,12 @@
     return { name: KIND_NAMES.tactical(), share: (p.totals.kinds.tactical / p.mistakes).toLocaleString(locale(), { style: 'percent', maximumFractionDigits: 0 }) }
   })
   const plays = $derived(totals.some(([a]) => a === 'play'))
+  // A week that has started keeps its plan, whatever the hours say
+  const gameFrom = $derived(plays || week.current ? null : hoursForGame(hours, MAX_HOURS, days, profile.current, books.all))
+  /** A short week has no room for some activities, then the text must not promise them */
+  const has = (activity: Activity) => totals.some(([a]) => a === activity)
+  const practisesFrequent = $derived(plan.days.flat().some((s) => s.topic && s.topic === plan.frequent))
+  const TOO_SHORT = () => t('dafür reicht die Zeit in dieser Woche nicht', 'there is not enough time for it this week')
 
   const ACTIVITIES: Record<Activity, () => string> = {
     tactics: () => t('Taktik', 'Tactics'),
@@ -195,8 +201,8 @@
     </p>
     <ul class="reasons">
       {#each plan.focuses as f (f.theme)}<li><strong>{THEMES[f.theme]()}</strong> <span class="note">{reason(f)}</span></li>{/each}
-      {#each plan.phases as p (p)}<li><strong>{SKILL_NAMES[p]()}</strong> <span class="note">{t('bekommt mehr Zeit im Plan', 'gets more time in the plan')}</span></li>{/each}
-      {#each plan.openings as o (openingName(o))}<li><strong>{openingName(o)}</strong> <span class="note">{#if theory}{t('zuerst wiederholen in', 'repeat first in')} <Zugkraft />{:else}{t('nach diesen Partien die Eröffnung mit den Grundregeln vergleichen', 'after these games compare the opening with the principles')}{/if}</span></li>{/each}
+      {#each plan.phases as p (p)}<li><strong>{SKILL_NAMES[p]()}</strong> <span class="note">{has(p === 'opening' ? 'openings' : 'endgame') ? t('bekommt mehr Zeit im Plan', 'gets more time in the plan') : TOO_SHORT()}</span></li>{/each}
+      {#each plan.openings as o (openingName(o))}<li><strong>{openingName(o)}</strong> <span class="note">{#if !has('openings')}{TOO_SHORT()}{:else if theory}{t('zuerst wiederholen in', 'repeat first in')} <Zugkraft />{:else}{t('nach diesen Partien die Eröffnung mit den Grundregeln vergleichen', 'after these games compare the opening with the principles')}{/if}</span></li>{/each}
       {#each plan.habits as h (h)}<li><strong>{plan.aim === 'level' ? abilityName(h) : mistakeName(h)}</strong> <span class="note">{HABITS[h]!()}</span></li>{/each}
     </ul>
   {:else if pending}
@@ -212,9 +218,10 @@
   {#if frequent}
     <p class="note">
       {t(
-        `Dein häufigster Fehler im Mittelspiel ist „${frequent.name}“ (${plural(frequent.count, 'Fall', 'Fälle', '', '')}). Auch dazu übst du Stellungen aus deinen Partien.`,
-        `Your most frequent mistake in the middlegame is “${frequent.name}” (${plural(frequent.count, '', '', 'case', 'cases')}). You also practise positions from your games for it.`,
+        `Dein häufigster Fehler im Mittelspiel ist „${frequent.name}“ (${plural(frequent.count, 'Fall', 'Fälle', '', '')}).`,
+        `Your most frequent mistake in the middlegame is “${frequent.name}” (${plural(frequent.count, '', '', 'case', 'cases')}).`,
       )}
+      {practisesFrequent ? t('Auch dazu übst du Stellungen aus deinen Partien.', 'You also practise positions from your games for it.') : t('Dafür reicht die Zeit in dieser Woche nicht.', 'There is not enough time for it this week.')}
     </p>
   {/if}
   {#if rating === null && !pending}
@@ -260,7 +267,7 @@
     <p class="note">{t('Dafür reicht die Zeit in dieser Woche nicht:', 'There is not enough time this week for:')} {waiting.map((b) => bookTitle(b.title)).join(' · ')}. {t('Plane mehr Stunden ein oder nimm ein anderes Buch zum selben Thema aus dem Plan.', 'Plan more hours or take another book about the same topic out of the plan.')}</p>
   {/if}
   {#if !plays}
-    <p class="note">{t('Für eine lange Partie reicht die Zeit pro Tag nicht. Plane mindestens 30 Minuten an jedem Tag ein, dann kommt eine dazu.', 'There is not enough time per day for a long game. With at least 30 minutes on every day one is added.')}</p>
+    <p class="note">{t('Für eine lange Partie reicht die Zeit nicht.', 'There is not enough time for a long game.')}{#if gameFrom !== null}{' '}{t(`Ab ${gameFrom.toLocaleString(locale())} Stunden pro Woche an ${plural(days, 'Tag', 'Tagen', '', '')} kommt eine dazu.`, `From ${gameFrom.toLocaleString(locale())} hours per week on ${plural(days, '', '', 'day', 'days')} on one is added.`)}{/if}</p>
   {/if}
 
   <details>

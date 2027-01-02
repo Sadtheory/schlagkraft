@@ -28,6 +28,15 @@
     const input = event.currentTarget
     const file = input.files?.[0]
     if (!file) return
+    library.importing++
+    try {
+      await restore(file, input)
+    } finally {
+      library.importing--
+    }
+  }
+
+  async function restore(file: File, input: HTMLInputElement) {
     const backup = readBackup(await file.text())
     // The same file can be chosen again
     input.value = ''

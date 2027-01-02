@@ -188,6 +188,14 @@ function addBooks(sessions: Session[], books: OwnBook[], focuses: Focus[]): void
   }
 }
 
+/** The fewest hours from which on the plan has a long game on the same number of days, null if even `max` are not enough */
+export function hoursForGame(from: number, max: number, dayCount: number, profile: Profile | null, books: OwnBook[] = []): number | null {
+  for (let hours = Math.ceil(from * 2) / 2; hours <= max; hours += 0.5) {
+    if (buildPlan(hours, dayCount, profile, books).days.flat().some((s) => s.activity === 'play')) return hours
+  }
+  return null
+}
+
 export function buildPlan(hours: number, dayCount: number, profile: Profile | null, books: OwnBook[] = []): Plan {
   const rating = profile?.rating ?? 1500
   const proven = (profile?.skills ?? []).some((s) => s.verdict === 'weakness')

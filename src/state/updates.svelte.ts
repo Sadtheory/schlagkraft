@@ -2,7 +2,7 @@
 
 import { fetchChesscom } from '../import/chesscom'
 import type { FetchOptions } from '../import/http'
-import { fetchLichess } from '../import/lichess'
+import { fetchLichess, fetchSlowLichess } from '../import/lichess'
 import type { Game } from '../model/game'
 import { analysis } from './analysis.svelte'
 import { library } from './library.svelte'
@@ -16,6 +16,8 @@ const PAUSE_MS = 15 * 60_000
 /** Games are dated by their start or end, so the last day is asked again. Known games are no problem. */
 const OVERLAP_MS = 86_400_000
 const MAX_GAMES = 1000
+/** Set while correspondence games could not be loaded: the time from which on they are missing */
+const SLOW_FROM = 'slow-from-lichess'
 
 /** Remembers when an account was last asked */
 export const markFetched = (site: Site) => writeStored(`fetched-${site}`, Date.now())
@@ -42,8 +44,10 @@ class Updates {
     const newest = Math.max(...library.all.filter((g) => g.source === site).map((g) => g.playedAt ?? -Infinity))
     if (!username || newest === -Infinity || Date.now() - readStored(`fetched-${site}`, 0) < PAUSE_MS) return
     try {
-      const games = await SITES[site](username, { max: MAX_GAMES, since: newest - OVERLAP_MS })
+      const since = newest - OVERLAP_MS
+      const games = await SITES[site](username, { max: MAX_GAMES, since })
       markFetched(site)
+      if (site === 'lichess') games.push(...(await this.#slow(username, since)))
       // Only somebody who had everything analysed wants the new ones analysed at once
       const complete = library.games.every((g) => g.evals)
       const { added } = await library.add(games)
@@ -52,6 +56,19 @@ class Updates {
       if (complete) analysis.start()
     } catch {
       this.failed = [...this.failed, site]
+    }
+  }
+
+  /** Without them the other games still count. Then the next time starts where this one should have, because the newest game has moved on. */
+  async #slow(username: string, since: number): Promise<Game[]> {
+    const from = Math.min(since, readStored<number | null>(SLOW_FROM, null) ?? since)
+    try {
+      const games = await fetchSlowLichess(username, { max: MAX_GAMES, since: from })
+      writeStored(SLOW_FROM, null)
+      return games
+    } catch {
+      writeStored(SLOW_FROM, from)
+      return []
     }
   }
 }
