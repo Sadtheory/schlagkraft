@@ -10,8 +10,7 @@
     loading = true
     failed = false
     try {
-      await library.showExample()
-      view.go('skills')
+      if (await library.showExample()) view.go('skills')
     } catch {
       failed = true
     }
@@ -30,7 +29,7 @@
   <h2 id="welcome">{t('Finde heraus, welche Fehler dich Punkte kosten', 'Find out which mistakes cost you points')}</h2>
   <p>{t('Schlagkraft liest deine Partien, zeigt deine Stärken und Schwächen und macht daraus einen Wochenplan und Aufgaben. Kostenlos und ohne Konto. Deine Partien bleiben in deinem Browser.', 'Schlagkraft reads your games, shows your strengths and weaknesses and turns them into a weekly plan and puzzles. Free and without an account. Your games stay in your browser.')}</p>
   <div class="ways">
-    <button type="button" class="primary" disabled={loading} onclick={example}>
+    <button type="button" class="primary" disabled={loading || library.importing > 0} onclick={example}>
       <strong>{loading ? t('Beispiel wird geladen …', 'Loading the example …') : t('Beispiel ansehen', 'See an example')}</strong>
       <span>{t('Das fertige Ergebnis eines erfundenen Spielers. Sofort da.', 'The finished result of a made-up player. Right away.')}</span>
     </button>

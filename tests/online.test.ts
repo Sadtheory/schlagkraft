@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchChesscom, fromChesscom, openingFromUrl, type ChesscomGame } from '../src/import/chesscom'
-import { fetchLichess, fromLichess, type LichessGame } from '../src/import/lichess'
+import { fetchLichess, fetchSlowLichess, fromLichess, type LichessGame } from '../src/import/lichess'
 
 const lichess = (over: Partial<LichessGame> = {}): LichessGame => ({
   id: 'abcdefgh', variant: 'standard', speed: 'rapid', status: 'mate', createdAt: 1_700_000_000_000, winner: 'black',
@@ -61,6 +61,20 @@ describe('Lichess', () => {
     await fetchLichess('tester', { max: 10, since: 1234.5 })
     await fetchLichess('tester', { max: 10 })
     expect(calls.map((url) => new URL(url).searchParams.get('since'))).toEqual(['1234', null])
+  })
+
+  it('finds correspondence games that started long before they ended', async () => {
+    const DAY = 86_400_000
+    const since = 1_700_000_000_000
+    const slow = (id: string, lastMoveAt: number) => lichess({ id, speed: 'correspondence', createdAt: since - 20 * DAY, lastMoveAt })
+    const calls: URLSearchParams[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(new URL(url).searchParams)
+      return new Response([slow('endednow', since + 1), slow('endedold', since - 1)].map((g) => JSON.stringify(g)).join('\n'))
+    })
+    expect((await fetchSlowLichess('tester', { max: 10, since })).map((g) => g.id)).toEqual(['lichess:endednow'])
+    expect(calls[0].get('perfType')).toBe('correspondence')
+    expect(Number(calls[0].get('since'))).toBeLessThan(since - 100 * DAY)
   })
 
   it('reports an unknown account', async () => {

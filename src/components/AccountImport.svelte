@@ -38,6 +38,7 @@
     if (!user || running) return
     const controller = new AbortController()
     running = controller
+    library.importing++
     progress = 0
     message = null
     try {
@@ -57,6 +58,7 @@
       else message = { ok: false, text: ERRORS[e instanceof ImportError ? e.kind : 'server'] }
     } finally {
       running = null
+      library.importing--
     }
   }
 </script>

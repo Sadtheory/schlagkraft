@@ -21,6 +21,7 @@ export interface LichessGame {
   speed: string
   status: string
   createdAt: number
+  lastMoveAt?: number
   winner?: Color
   moves?: string
   players: { white: LichessPlayer; black: LichessPlayer }
@@ -80,8 +81,21 @@ export function fromLichess(g: LichessGame, username: string): Game | null {
 }
 
 /** Streams the latest games, about 20 per second without a login */
-export async function fetchLichess(username: string, { max, since, signal, onProgress }: FetchOptions): Promise<Game[]> {
-  const query = new URLSearchParams({ max: String(max), moves: 'true', opening: 'true', clocks: 'true', evals: 'true', ...(since !== undefined && { since: String(Math.max(0, Math.floor(since))) }) })
+export function fetchLichess(username: string, options: FetchOptions): Promise<Game[]> {
+  return stream(username, options)
+}
+
+/** Correspondence games take weeks, half a year covers nearly all of them */
+const SLOW_MS = 180 * 86_400_000
+
+/** Correspondence games that ended after `since`. Lichess looks at their start, so they are asked for further back. */
+export function fetchSlowLichess(username: string, options: FetchOptions & { since: number }): Promise<Game[]> {
+  const { since } = options
+  return stream(username, { ...options, since: since - SLOW_MS }, { perfType: 'correspondence' }, (g) => (g.lastMoveAt ?? g.createdAt) >= since)
+}
+
+async function stream(username: string, { max, since, signal, onProgress }: FetchOptions, filter: Record<string, string> = {}, wanted: (game: LichessGame) => boolean = () => true): Promise<Game[]> {
+  const query = new URLSearchParams({ max: String(max), moves: 'true', opening: 'true', clocks: 'true', evals: 'true', ...filter, ...(since !== undefined && { since: String(Math.max(0, Math.floor(since))) }) })
   const response = await request(`https://lichess.org/api/games/user/${encodeURIComponent(username)}?${query}`, {
     headers: { Accept: 'application/x-ndjson' },
     signal,
@@ -90,7 +104,8 @@ export async function fetchLichess(username: string, { max, since, signal, onPro
   let seen = 0
   const take = (line: string) => {
     if (!line.trim()) return
-    const game = fromLichess(JSON.parse(line) as LichessGame, username)
+    const raw = JSON.parse(line) as LichessGame
+    const game = wanted(raw) ? fromLichess(raw, username) : null
     if (game) games.push(game)
     onProgress?.(++seen)
   }

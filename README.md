@@ -133,7 +133,7 @@ Openings (`src/analysis/openings.ts`) are recognised by position with the free [
 
 With "Only games from a date on" in the section Analysis older games are neither analysed nor counted anywhere (`games` in `src/state/library.svelte.ts`). They stay stored (`all`) and in the backup. Games without a date still count.
 
-When the page is opened, new games are loaded for accounts that were imported before, at most every 15 minutes (`src/state/updates.svelte.ts`). They are analysed at once if everything before was. A checkbox in the import turns it off.
+When the page is opened, new games are loaded for accounts that were imported before, at most every 15 minutes (`src/state/updates.svelte.ts`). Correspondence games on Lichess are looked for half a year back, because they may have started long before the newest game. They are analysed at once if everything before was. A checkbox in the import turns it off.
 
 ## Amount and comparison
 
@@ -253,7 +253,7 @@ The progress is stored in IndexedDB under the moves that lead to the position, s
 `src/plan/plan.ts` turns hours and days per week into sessions with fixed rules:
 
 - The split is a rule of thumb: 35% long games, 25% tactics, 10% each for own mistakes as puzzles, own games, endgames and openings. Each weakness moves 5% from games to its own activity, at most 15% in total.
-- Games come first, the longest time control that fits into every day. Without 30 minutes per day there is none.
+- Games come first, the longest time control that fits into every day. It needs at least 30 minutes on every day and has to fit into the time for games. Otherwise the page says from how many hours on there is one.
 - Tactics are spread over all days that have time left besides a game. Two units on weaknesses are followed by a mixed one.
 - Weaknesses choose the Lichess puzzle theme: mates `mateIn1` to `mateIn3` by rating, captures `hangingPiece`, forks `fork`, pins `pin`, discovered attacks `discoveredAttack`, defenders `capturingDefender`, sacrifices `sacrifice`, counterstrikes `intermezzo`. A weak motif replaces the group it belongs to. If at least 1.3 times the typical rate is to be expected, the plan starts with the level "Easier". Few saved games choose `defensiveMove`.
 - `kingsideAttack` for the own attack, `defensiveMove` for defending the king.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeGames, type Game } from '../src/model/game'
+import { mergeGames, withBetterAnalysis, type Game } from '../src/model/game'
 import { ageFactor, baseWeight, gameWeight, HALF_LIFE_DAYS, otbMinShare, UNDATED_AGE_DAYS, weighGames } from '../src/model/weights'
 
 const NOW = Date.UTC(2026, 11, 26)
@@ -84,6 +84,34 @@ describe('merging', () => {
   it('keeps equal moves from different days or opponents', () => {
     const incoming = [game({ id: 'b', playedAt: NOW - 30 * DAY }), game({ id: 'c', opponent: 'Someone' })]
     expect(mergeGames([game()], incoming)).toMatchObject({ added: 2, duplicates: 0 })
+  })
+
+  it('keeps what a file does not say about a game that was loaded from the site', () => {
+    const known = game({ speed: 'bullet', playedAt: NOW + 12_345, myRating: 1500, opponentRating: 1510, clocks: [60, 59], control: { base: 60, increment: 0 }, url: 'https://lichess.org/a' })
+    for (const playedAt of [null, NOW - 3 * DAY]) {
+      const copy = game({ speed: 'unknown', playedAt, opponent: '?' })
+      expect(mergeGames([known], [copy]).games).toEqual([known])
+    }
+  })
+
+  it('takes better data from a newer copy', () => {
+    const known = game({ speed: 'unknown', playedAt: NOW })
+    const copy = game({ speed: 'blitz', playedAt: NOW + 12_345, myRating: 1500 })
+    expect(mergeGames([known], [copy]).games).toEqual([copy])
+    // A corrected date of a game over the board
+    const board = game({ source: 'otb', playedAt: NOW + 1 })
+    expect(mergeGames([board], [{ ...board, playedAt: NOW - DAY }]).games[0].playedAt).toBe(NOW - DAY)
+  })
+
+  it('keeps the more precise analysis together with its level', () => {
+    const quick = game({ evals: [{ cp: 1 }], depth: 1 })
+    const precise = game({ evals: [{ cp: 2 }], depth: 2 })
+    const lichess = game({ evals: [{ cp: 3 }] })
+    expect(withBetterAnalysis(game(), quick)).toEqual(quick)
+    expect(withBetterAnalysis(quick, precise)).toEqual(precise)
+    expect(withBetterAnalysis(precise, quick)).toBe(precise)
+    // Evaluations from Lichess count as the best level and carry none
+    expect(mergeGames([lichess], [precise]).games[0]).toEqual(lichess)
   })
 
   it('sorts newest first with undated games last', () => {

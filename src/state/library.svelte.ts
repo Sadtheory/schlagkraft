@@ -24,6 +24,8 @@ class Library {
   storageFailed = $state(false)
   /** the games are those of a made-up player, and nothing is stored */
   example = $state(false)
+  /** imports that are running. Until they are done the example has to wait, because it ends all storing. */
+  importing = $state(0)
   /** one import at a time, so that none overwrites the result of another */
   #queue: Promise<unknown> = Promise.resolve()
 
@@ -37,13 +39,16 @@ class Library {
   }
 
   /** For visitors without games. What they try out in the example must not mix with their own games later. */
-  async showExample(): Promise<void> {
+  async showExample(): Promise<boolean> {
     const { loadExample } = await import('../example/example')
     const games = await loadExample(Date.now())
+    // An import that was started in the meantime is what the visitor wants
+    if (this.importing || this.all.length) return false
     stopStoring()
     this.from = { ...this.from, on: false }
     this.all = games
     this.example = true
+    return true
   }
 
   setFrom(from: StartDate): void {
@@ -57,7 +62,8 @@ class Library {
       const ids = new Set(incoming.map((g) => g.id))
       this.all = games
       try {
-        await putGames(games.filter((g) => ids.has(g.id)))
+        const improved = new Map((await putGames(games.filter((g) => ids.has(g.id)))).map((g) => [g.id, g]))
+        if (improved.size) this.all = this.all.map((g) => improved.get(g.id) ?? g)
       } catch {
         this.storageFailed = true
       }
